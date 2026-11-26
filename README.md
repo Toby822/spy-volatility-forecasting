@@ -1,2 +1,63 @@
-# spy-volatility-forecasting
-Five-session SPY volatility forecasts: random forests, VIX, GARCH and out-of-sample ETF comparisons.
+# SPY volatility forecasting
+
+Forecast the next five trading sessions of realised SPY volatility from past returns and the previous VIX close. A random forest with VIX reached **7.53 RMSE** on 747 holdout forecasts, compared with **7.64** without VIX and **7.88** for GARCH(1,1).
+
+The VIX gain was small: its paired block-bootstrap interval included zero. Adding VIX also increased error when the SPY forest was applied to QQQ and IWM without retraining.
+
+![Holdout forecasts and model errors](results/forecast_summary.svg)
+
+## Run
+
+Use Python 3.12. Run these commands from the repository root:
+
+```sh
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m unittest discover -s tests -v
+python -m volatility.forecast
+```
+
+The input CSVs are included, so the experiment runs without a data service or API key. Results are written to `results/`. On Windows, activate the environment with `.venv\Scripts\activate`.
+
+## Experiment
+
+| Stage | Forecast origins | Use |
+|---|---|---|
+| Training | 2015–2020 | Fit each candidate forest |
+| Validation | 2021–2022 | Choose depth and minimum leaf size |
+| Final fit | 2015–2022 | Refit both forests with the chosen settings |
+| Holdout | 3 January 2023–23 December 2025 | 747 forecasts; no tuning |
+
+Labels that reach the next split are removed. Each target uses returns from sessions `t+1` through `t+5`; the last five dates have no complete target. The source snapshot ends on 31 December 2025, so the final valid origin is 23 December.
+
+Returns are log returns in percentage points. The target is `sqrt(252 × mean(next five squared returns))`, in annualised volatility percentage points. Features are historical volatility over 5, 10, 21 and 63 sessions, the current return and its absolute value, and recent return averages. The VIX variant adds the previous trading session's VIX close and its five-session change.
+
+Three forest settings are compared on validation data. Both final forests use 250 trees, maximum depth 4, minimum leaf size 10 and seed 42. GARCH parameters are fitted once before the holdout; its conditional variance updates as each return arrives.
+
+## Results
+
+| Model | SPY RMSE | QQQ RMSE | IWM RMSE |
+|---|---:|---:|---:|
+| Forest + VIX | 7.53 | 9.31 | 10.61 |
+| Forest | 7.64 | 8.78 | 9.73 |
+| GARCH(1,1) | 7.88 | 9.22 | 9.38 |
+| Five-session historical volatility | 8.60 | 10.33 | 11.10 |
+| 21-session historical volatility | 8.74 | 9.97 | 10.01 |
+
+The QQQ and IWM forests reuse the SPY models. GARCH is fitted separately for each ETF. These correlated equity ETFs are a narrow transfer test.
+
+Daily five-session targets overlap. The saved results include paired moving-block bootstrap intervals at block lengths 5, 20 and 60, with 2,000 resamples, and RMSE for each of five non-overlapping offsets. The 20-session interval for **forest + VIX minus forest** is **[−0.385, 0.121]** volatility points.
+
+## Files
+
+- `volatility/forecast.py`: features, purged splits, fitting, scoring and timing checks.
+- `tests/test_forecast.py`: target alignment, future-data perturbation, split boundaries, GARCH recursion and paired resampling.
+- `results/forecasts.csv`: all holdout targets and predictions.
+- `results/metrics.csv`, `transfer_rmse.csv`: model errors.
+- `results/run_summary.json`: sample counts, selected settings and fitted parameters.
+- `data/README.md`: sources and checksums.
+
+The code checks the source snapshot before fitting and verifies that changing future prices cannot alter earlier features or forecasts.
+
+To redraw the saved figure, install `requirements-plots.txt` and run `python -m volatility.plot`.

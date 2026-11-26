@@ -1,0 +1,4 @@
+block_length,resamples,rmse_difference_lower,rmse_difference_upper
+5,2000,-0.41083416,0.12056631
+20,2000,-0.38489178,0.12116968
+60,2000,-0.26474228,0.13154585

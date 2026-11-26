@@ -1,0 +1,35 @@
+{
+  "forecast_count": 747,
+  "test_start": "2023-01-03",
+  "test_end": "2025-12-23",
+  "train_count": 1506,
+  "validation_count": 498,
+  "refit_count": 2009,
+  "random_forest": {
+    "max_depth": 4,
+    "min_samples_leaf": 10,
+    "trees": 250
+  },
+  "validation_grid": [
+    {
+      "rmse": 7.3341675337472925,
+      "max_depth": 4,
+      "min_samples_leaf": 10
+    },
+    {
+      "rmse": 7.33480901247598,
+      "max_depth": 8,
+      "min_samples_leaf": 5
+    },
+    {
+      "rmse": 7.411284523257919,
+      "max_depth": null,
+      "min_samples_leaf": 10
+    }
+  ],
+  "garch": {
+    "omega": 0.04091567665368012,
+    "alpha": 0.20112754651348008,
+    "beta": 0.7657898705939254
+  }
+}
