@@ -1,0 +1,38 @@
+// Exercise the real dashboard script with a minimal DOM. This is not a visual browser test.
+const fs = require('fs');
+const vm = require('vm');
+const assert = require('node:assert/strict');
+class Element {
+  constructor() { this.value='';this.children=[];this.handlers={}; }
+  add(option) { if (!this.value) this.value=option.value; }
+  append(...items) { this.children.push(...items); }
+  replaceChildren(...items) { this.children=items; }
+  setAttribute() {}
+  addEventListener(name,handler) { this.handlers[name]=handler; }
+}
+const elements = new Map();
+const context = {document:{
+  getElementById(name) { if (!elements.has(name)) elements.set(name,new Element());return elements.get(name); },
+  createElement:()=>new Element(),createElementNS:()=>new Element(),
+},Option:function(text,value) { this.value=value; }};
+vm.createContext(context);
+const html=fs.readFileSync('results/dashboard.html','utf8');
+vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);
+const get = name => elements.get(name);
+assert.equal(get('count').textContent,'747');
+assert.equal(get('rmse').textContent,'7.53');
+assert.equal(get('yearly').children.length,3);
+assert.equal(get('yearly').children.reduce((sum,tr)=>sum+Number(tr.children[1].textContent),0),747);
+get('model').value='GARCH(1,1)';get('model').handlers.change();
+assert.equal(get('rmse').textContent,'7.88');
+get('from').value='2025-01-01';get('from').handlers.input();
+assert.equal(get('yearly').children.length,1);
+assert.equal(get('yearly').children[0].children[0].textContent,'2025');
+get('to').value='2024-01-01';get('to').handlers.input();
+assert.equal(get('count').textContent,'0');
+assert.equal(get('yearly').children.length,0);
+assert.equal(get('series').children.length,0);
+get('reset').handlers.click();
+assert.equal(get('count').textContent,'747');
+assert.equal(get('metrics').children.length,5);
+console.log('Dashboard DOM checks passed: models, dates, yearly totals, empty views and reset.');
