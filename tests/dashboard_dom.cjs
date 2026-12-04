@@ -8,10 +8,13 @@ class Element {
   append(...items) { this.children.push(...items); }
   replaceChildren(...items) { this.children=items; }
   setAttribute() {}
+  click() { this.handlers.click?.(); }
+  remove() {}
   addEventListener(name,handler) { this.handlers[name]=handler; }
 }
 const elements = new Map();
-const context = {document:{
+let downloaded;
+const context = {Blob:class { constructor(parts){this.parts=parts;} },URL:{createObjectURL(blob){downloaded=blob;return "blob:test";},revokeObjectURL(){}},setTimeout:()=>{},document:{body:new Element(),
   getElementById(name) { if (!elements.has(name)) elements.set(name,new Element());return elements.get(name); },
   createElement:()=>new Element(),createElementNS:()=>new Element(),
 },Option:function(text,value) { this.value=value; }};
@@ -20,6 +23,9 @@ const html=fs.readFileSync('results/dashboard.html','utf8');
 vm.runInContext(html.match(/<script>([\s\S]*?)<\/script>/)[1],context);
 const get = name => elements.get(name);
 assert.equal(get('count').textContent,'747');
+get('export').handlers.click();
+assert.equal(downloaded.parts.join('').split('\r\n').length,749);
+assert(downloaded.parts.join('').includes('"GARCH(1,1)"'));
 assert.equal(get('rmse').textContent,'7.53');
 assert.equal(get('yearly').children.length,3);
 assert.equal(get('worst').children.length,20);
@@ -35,6 +41,7 @@ assert.equal(get('yearly').children.length,1);
 assert.equal(get('yearly').children[0].children[0].textContent,'2025');
 get('to').value='2024-01-01';get('to').handlers.input();
 assert.equal(get('count').textContent,'0');
+assert.equal(get('export').disabled,true);
 assert.equal(get('yearly').children.length,0);
 assert.equal(get('series').children.length,0);
 assert.equal(get('worst').children.length,0);
