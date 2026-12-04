@@ -10,6 +10,7 @@
 <section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast year</h2><p class="small">Selected model and date range. A year with fewer origins is not directly comparable with a complete year.</p><div class="table-wrap"><table><thead><tr><th scope="col">Year</th><th scope="col">Origins</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="yearly"></tbody></table></div></section>
+<section class="panel"><h2>Largest prediction errors</h2><p class="small">Up to 20 selected origins, ranked by absolute error. Positive error means overprediction.</p><div class="table-wrap"><table><thead><tr><th scope="col">Origin</th><th scope="col">Realised</th><th scope="col">Predicted</th><th scope="col">Error</th></tr></thead><tbody id="worst"></tbody></table></div></section>
 <section class="panel"><h2>Interpretation</h2><p>The VIX gain in the full SPY holdout is small and its paired block-bootstrap interval includes zero. Daily five-session targets overlap, so the forecasts are not independent observations.</p><p>Models were selected on validation data before the holdout. This page reads saved results without fitting models or changing the experiment.</p><p class="small">Source files and methods are in the repository README. This offline page makes no network requests.</p></section>
 </main><script>
 "use strict";
@@ -53,7 +54,7 @@ function update() {
     id("rmse").textContent = id("mae").textContent = "—";
     id("range").textContent = "No observations";
     id("model-label").textContent = model;
-    id("series").replaceChildren(); id("metrics").replaceChildren(); id("yearly").replaceChildren();
+    id("series").replaceChildren(); id("metrics").replaceChildren(); id("yearly").replaceChildren(); id("worst").replaceChildren();
     return;
   }
   const result = scores(rows,model);
@@ -71,6 +72,14 @@ function update() {
     const sample = rows.filter(row => row.Date.startsWith(year));
     const result = scores(sample,model), tr = document.createElement("tr");
     for (const value of [year,sample.length,number(result.rmse),number(result.mae)]) {
+      const td=document.createElement("td");td.textContent=value;tr.append(td);
+    }
+    return tr;
+  }));
+  const worst = rows.slice().sort((a,b) => Math.abs(b[model]-b.actual)-Math.abs(a[model]-a.actual) || a.Date.localeCompare(b.Date)).slice(0,20);
+  id("worst").replaceChildren(...worst.map(row => {
+    const tr=document.createElement("tr");
+    for (const value of [row.Date,number(row.actual),number(row[model]),number(row[model]-row.actual)]) {
       const td=document.createElement("td");td.textContent=value;tr.append(td);
     }
     return tr;
