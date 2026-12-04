@@ -14,7 +14,9 @@ class Element {
 }
 const elements = new Map();
 let downloaded;
-const context = {Blob:class { constructor(parts){this.parts=parts;} },URL:{createObjectURL(blob){downloaded=blob;return "blob:test";},revokeObjectURL(){}},setTimeout:()=>{},document:{body:new Element(),
+const location={pathname:"/dashboard.html",search:"",hash:""};
+const events={};
+const context = {location,URLSearchParams,history:{replaceState(a,b,url){location.hash=url.includes("#")?"#"+url.split("#")[1]:"";}},window:{addEventListener(n,f){events[n]=f;}},Blob:class { constructor(parts){this.parts=parts;} },URL:{createObjectURL(blob){downloaded=blob;return "blob:test";},revokeObjectURL(){}},setTimeout:()=>{},document:{body:new Element(),
   getElementById(name) { if (!elements.has(name)) elements.set(name,new Element());return elements.get(name); },
   createElement:()=>new Element(),createElementNS:()=>new Element(),
 },Option:function(text,value) { this.value=value; }};
@@ -35,6 +37,8 @@ const expectedWorst=vm.runInContext('data.rows.slice().sort((a,b)=>Math.abs(b[da
 assert.equal(get('worst').children[0].children[0].textContent,expectedWorst);
 assert.equal(get('yearly').children.reduce((sum,tr)=>sum+Number(tr.children[1].textContent),0),747);
 get('model').value='GARCH(1,1)';get('model').handlers.change();
+assert(location.hash.includes('model=GARCH'));
+
 assert.equal(get('rmse').textContent,'7.88');
 get('model').value='Random forest + VIX';
 get('sample').value='0';get('sample').handlers.change();
@@ -58,3 +62,10 @@ get('reset').handlers.click();
 assert.equal(get('count').textContent,'747');
 assert.equal(get('metrics').children.length,5);
 console.log('Dashboard DOM checks passed: models, dates, yearly totals, empty views and reset.');
+
+location.hash='#model=HV5&sample=2&from=2024-01-01';events.hashchange();
+assert.equal(get('model').value,'HV5');assert.equal(get('sample').value,'2');
+assert.equal(get('from').value,'2024-01-01');
+location.hash='#model=unknown&sample=9';events.hashchange();
+assert.equal(get('model').value,'Random forest + VIX');assert.equal(get('sample').value,'');
+console.log('Bookmark restore and invalid-choice fallback passed.');
