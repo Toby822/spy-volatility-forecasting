@@ -6,6 +6,19 @@ The VIX gain was small: its paired block-bootstrap interval included zero. Addin
 
 ![Holdout forecasts and model errors](results/forecast_summary.svg)
 
+## Offline results dashboard
+
+Open `results/dashboard.html` in a browser to compare the saved holdout predictions and model errors. Select a model to update the chart and summary. The page works offline and does not refit models.
+
+Rebuild it with the Python standard library only:
+
+```sh
+python -m volatility.dashboard
+python -m unittest tests.test_dashboard -v
+```
+
+RMSE and MAE are recomputed from the saved forecast CSV. All values are annualised volatility percentage points. The page is a historical diagnostic, not a live forecasting service.
+
 ## Run
 
 Use Python 3.12. Run these commands from the repository root:
@@ -61,3 +74,4 @@ Daily five-session targets overlap. The saved results include paired moving-bloc
 The code checks the source snapshot before fitting and verifies that changing future prices cannot alter earlier features or forecasts.
 
 To redraw the saved figure, install `requirements-plots.txt` and run `python -m volatility.plot`.
+

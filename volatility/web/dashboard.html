@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SPY Volatility | Holdout Explorer</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f7f9;color:#172b3a;font:16px/1.5 system-ui,sans-serif}main{max-width:1160px;margin:32px auto;padding:0 20px}header{background:#172b3a;color:white;padding:28px;border-radius:10px}h1{font-size:clamp(1.8rem,5vw,2.7rem);line-height:1.15;margin:0 0 12px;letter-spacing:-.025em}h2{font-size:1.15rem;margin:0 0 12px}p{margin:8px 0}header p{max-width:78ch;color:#dae5ec}.panel{background:white;border:1px solid #dbe4e9;border-radius:10px;padding:20px;margin:18px 0}label{display:grid;gap:5px;font-size:.875rem;font-weight:650}select,input,button{font:inherit;min-height:44px;padding:8px;border:1px solid #9badb9;border-radius:5px;background:white;color:inherit}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}:focus-visible{outline:3px solid #317fba;outline-offset:3px}.controls{display:flex;align-items:end;gap:14px;flex-wrap:wrap}.controls label{flex:1 1 180px}.small{font-size:.875rem;color:#496170}.summary{display:flex;gap:28px;flex-wrap:wrap}.summary strong{display:block;font-size:1.7rem;font-variant-numeric:tabular-nums}.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.925rem}th,td{text-align:left;padding:10px;border-bottom:1px solid #e1e8ed;font-variant-numeric:tabular-nums}th{background:#f1f5f7}tbody tr:hover{background:#eff7f5}#series{display:block;width:100%;height:auto;min-height:160px}.legend{display:flex;gap:20px;flex-wrap:wrap}.legend span:before{content:"";display:inline-block;width:22px;height:3px;margin-right:7px;vertical-align:middle;background:#526779}.legend span:last-child:before{background:#087d71}.grid{display:grid;grid-template-columns:1fr 1fr;gap:18px}@media(max-width:650px){main{padding:0 12px;margin:18px auto}header,.panel{padding:16px}.grid{grid-template-columns:1fr}.controls label{flex-basis:100%}th,td{padding:8px}.summary{gap:16px}}
+</style></head><body><main>
+<header><h1>SPY volatility holdout explorer</h1><p>Compare saved five-session volatility forecasts with what happened next. These are historical holdout results, not live forecasts or trading signals.</p></header>
+<section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label></section>
+<section class="panel summary" aria-label="Selected model summary" aria-live="polite"><div><strong id="count"></strong>Forecast origins</div><div><strong id="rmse"></strong>RMSE</div><div><strong id="mae"></strong>MAE</div></section>
+<section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
+<section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
+<section class="panel"><h2>Interpretation</h2><p>The VIX gain in the full SPY holdout is small and its paired block-bootstrap interval includes zero. Daily five-session targets overlap, so the forecasts are not independent observations.</p><p>Models were selected on validation data before the holdout. This page reads saved results without fitting models or changing the experiment.</p><p class="small">Source files and methods are in the repository README. This offline page makes no network requests.</p></section>
+</main><script>
+"use strict";
+const data = /*__FORECAST_DATA__*/;
+const id = name => document.getElementById(name);
+const number = value => value.toFixed(2);
+const svgNS = "http://www.w3.org/2000/svg";
+for (const model of data.models) id("model").add(new Option(model, model));
+function scores(rows, model) {
+  const errors = rows.map(row => row[model] - row.actual);
+  return {rmse:Math.sqrt(errors.reduce((sum,x)=>sum+x*x,0)/errors.length),mae:errors.reduce((sum,x)=>sum+Math.abs(x),0)/errors.length};
+}
+function element(name, attributes, text) {
+  const node = document.createElementNS(svgNS, name);
+  for (const [key,value] of Object.entries(attributes)) node.setAttribute(key,value);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+function draw(rows, model) {
+  const chart = id("series"); chart.replaceChildren();
+  const max = Math.max(1, ...rows.flatMap(row => [row.actual, row[model]])) * 1.05;
+  for (let tick=0;tick<=4;tick++) {
+    const y = 275 - tick/4*250;
+    chart.append(element("line",{x1:55,x2:980,y1:y,y2:y,stroke:"#e1e8ed"}),element("text",{x:46,y:y+5,"text-anchor":"end","font-size":14,fill:"#496170"},number(tick/4*max)));
+  }
+  for (const [key,colour] of [["actual","#526779"],[model,"#087d71"]]) {
+    const points = rows.map((row,i)=>`${55+i/Math.max(1,rows.length-1)*925},${275-row[key]/max*250}`).join(" ");
+    chart.append(element("polyline",{points,fill:"none",stroke:colour,"stroke-width":1.8,"vector-effect":"non-scaling-stroke"}));
+  }
+  chart.append(element("text",{x:55,y:308,"font-size":14,fill:"#496170"},rows[0].Date),element("text",{x:980,y:308,"font-size":14,fill:"#496170","text-anchor":"end"},rows[rows.length-1].Date));
+}
+function update() {
+  const rows = data.rows, model = id("model").value;
+  const result = scores(rows,model);
+  id("count").textContent = rows.length.toLocaleString("en-GB");
+  id("rmse").textContent = number(result.rmse); id("mae").textContent = number(result.mae);
+  id("model-label").textContent = model;
+  id("range").textContent = rows[0].Date + " to " + rows[rows.length-1].Date;
+  id("metrics").replaceChildren(...data.models.map(name => {
+    const result = scores(rows,name), tr = document.createElement("tr");
+    for (const value of [name,number(result.rmse),number(result.mae)]) { const td=document.createElement("td");td.textContent=value;tr.append(td); }
+    return tr;
+  }));
+  draw(rows,model);
+}
+id("model").addEventListener("change",update);
+update();
+</script></body></html>
