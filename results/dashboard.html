@@ -40,6 +40,7 @@ function draw(rows, model) {
   for (const [key,colour] of [["actual","#526779"],[model,"#087d71"]]) {
     const points = rows.map((row,i)=>`${55+i/Math.max(1,rows.length-1)*925},${275-row[key]/max*250}`).join(" ");
     chart.append(element("polyline",{points,fill:"none",stroke:colour,"stroke-width":1.8,"vector-effect":"non-scaling-stroke"}));
+    if(rows.length===1) chart.append(element("circle",{cx:55,cy:275-rows[0][key]/max*250,r:4,fill:colour}));
   }
   chart.append(element("text",{x:55,y:308,"font-size":14,fill:"#496170"},rows[0].Date),element("text",{x:980,y:308,"font-size":14,fill:"#496170","text-anchor":"end"},rows[rows.length-1].Date));
 }
@@ -137,3 +138,4 @@ id("reset").addEventListener("click", () => { id("from").value = id("to").value 
 restoreView();
 update();
 </script></body></html>
+

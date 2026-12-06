@@ -42,3 +42,12 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(page.locator("#series polyline").count(),0)
             self.assertEqual(errors,[])
             browser.close()
+
+    def test_single_origin_has_visible_markers(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri()+"#from=2023-01-03&to=2023-01-03")
+            self.assertEqual(page.locator("#count").inner_text(),"1")
+            self.assertEqual(page.locator("#series circle").count(),2)
+            browser.close()

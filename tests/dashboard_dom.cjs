@@ -3,11 +3,11 @@ const fs = require('fs');
 const vm = require('vm');
 const assert = require('node:assert/strict');
 class Element {
-  constructor() { this.value='';this.children=[];this.handlers={}; }
+  constructor() { this.value='';this.children=[];this.handlers={};this.attributes={}; }
   add(option) { if (!this.value) this.value=option.value; }
   append(...items) { this.children.push(...items); }
   replaceChildren(...items) { this.children=items; }
-  setAttribute() {}
+  setAttribute(name,value) { this.attributes[name]=String(value); }
   click() { this.handlers.click?.(); }
   remove() {}
   addEventListener(name,handler) { this.handlers[name]=handler; }
@@ -69,3 +69,9 @@ assert.equal(get('from').value,'2024-01-01');
 location.hash='#model=unknown&sample=9';events.hashchange();
 assert.equal(get('model').value,'Random forest + VIX');assert.equal(get('sample').value,'');
 console.log('Bookmark restore and invalid-choice fallback passed.');
+
+
+location.hash='#from=2023-01-03&to=2023-01-03';events.hashchange();
+assert.equal(get('count').textContent,'1');
+assert.equal(get('series').children.filter(node=>node.attributes.r==='4').length,2);
+console.log('Single-origin charts keep visible markers for realised and predicted values.');
