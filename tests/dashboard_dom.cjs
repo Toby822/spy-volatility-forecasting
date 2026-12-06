@@ -80,3 +80,8 @@ const constant=Array.from({length:22},(_,i)=>({Date:String(i),actual:10,model:13
 assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('rollingRmse',context)(constant,'model'))),[{Date:'20',rmse:3},{Date:'21',rmse:3}]);
 assert.equal(vm.runInContext('rollingRmse(data.rows.slice(0,20),data.models[0]).length',context),0);
 console.log('Rolling RMSE checks passed for complete windows and insufficient observations.');
+
+get('export-metrics').handlers.click();
+assert.equal(downloaded.parts.join('').split('\r\n').length,7);
+assert(downloaded.parts.join('').includes('Selected origins'));
+console.log('Model metric exports retain selection metadata and five model rows.');

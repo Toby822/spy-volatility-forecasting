@@ -51,3 +51,18 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(page.locator("#count").inner_text(),"1")
             self.assertEqual(page.locator("#series circle").count(),2)
             browser.close()
+
+    def test_model_metrics_download_has_full_precision(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            with page.expect_download() as download:
+                page.locator("#export-metrics").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"metrics.csv";download.value.save_as(path)
+                with path.open(encoding="utf-8-sig",newline="") as stream:rows=list(csv.DictReader(stream))
+            self.assertEqual(len(rows),5)
+            self.assertEqual(rows[0]["Selected origins"],"747")
+            self.assertAlmostEqual(float(rows[0]["RMSE"]),7.52575947,places=6)
+            browser.close()
