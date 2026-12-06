@@ -1,0 +1,44 @@
+"""Exercise the actual offline page in Chromium, including downloads and mobile layout."""
+import csv
+import io
+from pathlib import Path
+import tempfile
+import unittest
+
+from playwright.sync_api import sync_playwright
+
+
+class BrowserDashboardTests(unittest.TestCase):
+    def test_models_filters_download_and_mobile_layout(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(viewport={"width":390,"height":844}, accept_downloads=True)
+            errors=[]
+            page.on("pageerror",lambda error: errors.append(str(error)))
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            self.assertEqual(page.locator("#count").inner_text(),"747")
+            page.locator("#model").select_option("GARCH(1,1)")
+            self.assertEqual(page.locator("#rmse").inner_text(),"7.88")
+            page.locator("#sample").select_option("0")
+            self.assertEqual(page.locator("#count").inner_text(),"150")
+            page.locator("#from").fill("2025-01-01")
+            expected=int(page.locator("#count").inner_text())
+            with page.expect_download() as download:
+                page.locator("#export").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"selection.csv"
+                download.value.save_as(path)
+                with path.open(encoding="utf-8-sig",newline="") as stream:
+                    rows=list(csv.DictReader(stream))
+            self.assertEqual(len(rows),expected)
+            self.assertTrue(all(row["Date"]>="2025-01-01" for row in rows))
+            self.assertTrue(all(row["Selected model"]=="GARCH(1,1)" for row in rows))
+            page.reload()
+            self.assertEqual(page.locator("#sample").input_value(),"0")
+            self.assertEqual(page.locator("#from").input_value(),"2025-01-01")
+            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
+            page.locator("#to").fill("2024-01-01")
+            self.assertTrue(page.locator("#export").is_disabled())
+            self.assertEqual(page.locator("#series polyline").count(),0)
+            self.assertEqual(errors,[])
+            browser.close()
