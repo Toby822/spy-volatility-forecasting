@@ -8,6 +8,7 @@
 <section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export" type="button">Export selected CSV</button><button id="reset" type="button">Clear dates</button></section><p class="small">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
 <section class="panel summary" aria-label="Selected model summary" aria-live="polite"><div><strong id="count"></strong>Forecast origins</div><div><strong id="rmse"></strong>RMSE</div><div><strong id="mae"></strong>MAE</div></section>
 <section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
+<section class="panel"><h2>Rolling forecast error</h2><svg id="rolling" viewBox="0 0 1000 250" style="width:100%;height:auto" role="img" aria-label="RMSE over the last 21 selected forecast origins"></svg><p class="small">Each point summarises 21 selected origins, ending at the labelled forecast date. This is retrospective error analysis, not a live indicator. Daily targets may overlap.</p></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast year</h2><p class="small">Selected model and date range. A year with fewer origins is not directly comparable with a complete year.</p><div class="table-wrap"><table><thead><tr><th scope="col">Year</th><th scope="col">Origins</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="yearly"></tbody></table></div></section>
 <section class="panel"><h2>Predicted versus realised</h2><svg id="scatter" viewBox="0 0 600 360" role="img" aria-label="Predicted versus realised volatility with an equality line"></svg><p id="bias" class="small"></p><p class="small">Realised volatility on the horizontal axis; predicted volatility on the vertical axis. The dashed line means an exact prediction. Points above the line overpredict.</p></section>
@@ -68,6 +69,27 @@ function saveView() {
   history.replaceState(null,"",location.pathname+location.search+"#"+params.toString());
 }
 window.addEventListener("hashchange",()=>{restoreView();update();});
+function rollingRmse(rows,model) {
+  const result=[];
+  let sum=0;
+  for(let i=0;i<rows.length;i++) {
+    sum+=(rows[i][model]-rows[i].actual)**2;
+    if(i>=21)sum-=(rows[i-21][model]-rows[i-21].actual)**2;
+    if(i>=20)result.push({Date:rows[i].Date,rmse:Math.sqrt(Math.max(0,sum)/21)});
+  }
+  return result;
+}
+function drawRolling(rows,model) {
+  const chart=id("rolling");chart.replaceChildren();
+  const values=rollingRmse(rows,model);
+  if(!values.length){chart.append(element("text",{x:20,y:60,"font-size":16},"Select at least 21 origins to show rolling error."));return;}
+  const max=Math.max(1,...values.map(row=>row.rmse))*1.05;
+  chart.append(element("text",{x:5,y:25,"font-size":14},number(max)),element("text",{x:5,y:210,"font-size":14},"0"));
+  const points=values.map((row,i)=>`${55+i/Math.max(1,values.length-1)*925},${210-row.rmse/max*185}`).join(" ");
+  chart.append(element("polyline",{points,fill:"none",stroke:"#087d71","stroke-width":2}));
+  if(values.length===1)chart.append(element("circle",{cx:55,cy:210-values[0].rmse/max*185,r:4,fill:"#087d71"}));
+  chart.append(element("text",{x:55,y:240,"font-size":14},values[0].Date),element("text",{x:980,y:240,"text-anchor":"end","font-size":14},values[values.length-1].Date));
+}
 function update() {
   saveView();
   const first = id("from").value, last = id("to").value;
@@ -84,7 +106,7 @@ function update() {
     id("rmse").textContent = id("mae").textContent = "—";
     id("range").textContent = "No observations";
     id("model-label").textContent = model;
-    id("series").replaceChildren(); id("metrics").replaceChildren(); id("yearly").replaceChildren(); id("worst").replaceChildren(); id("scatter").replaceChildren(); id("bias").textContent="";
+    id("rolling").replaceChildren(); id("series").replaceChildren(); id("metrics").replaceChildren(); id("yearly").replaceChildren(); id("worst").replaceChildren(); id("scatter").replaceChildren(); id("bias").textContent="";
     return;
   }
   const result = scores(rows,model);
@@ -130,6 +152,7 @@ function update() {
   const under=rows.filter(row=>row[model]<row.actual).length;
   id("bias").textContent=`Mean signed error ${number(meanError)} points; ${under} of ${rows.length} origins underpredicted. Descriptive statistics, not a significance test.`;
   draw(rows,model);
+  drawRolling(rows,model);
 }
 id("model").addEventListener("change",update);
 id("sample").addEventListener("change",update);

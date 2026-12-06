@@ -75,3 +75,8 @@ location.hash='#from=2023-01-03&to=2023-01-03';events.hashchange();
 assert.equal(get('count').textContent,'1');
 assert.equal(get('series').children.filter(node=>node.attributes.r==='4').length,2);
 console.log('Single-origin charts keep visible markers for realised and predicted values.');
+
+const constant=Array.from({length:22},(_,i)=>({Date:String(i),actual:10,model:13}));
+assert.deepEqual(JSON.parse(JSON.stringify(vm.runInContext('rollingRmse',context)(constant,'model'))),[{Date:'20',rmse:3},{Date:'21',rmse:3}]);
+assert.equal(vm.runInContext('rollingRmse(data.rows.slice(0,20),data.models[0]).length',context),0);
+console.log('Rolling RMSE checks passed for complete windows and insufficient observations.');
