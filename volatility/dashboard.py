@@ -1,6 +1,7 @@
 """Build an offline dashboard from saved holdout predictions without refitting models."""
 import argparse
 import csv
+import hashlib
 from datetime import date
 import json
 import math
@@ -32,7 +33,7 @@ def load_forecasts(path):
 
 def export(source, output):
     rows = load_forecasts(source)
-    payload = json.dumps({"models": MODELS, "rows": rows}, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
+    payload = json.dumps({"models": MODELS, "rows": rows, "source": {"filename": Path(source).name, "sha256": hashlib.sha256(Path(source).read_bytes()).hexdigest(), "origins": len(rows)}}, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     html = TEMPLATE.read_text(encoding="utf-8").replace("/*__FORECAST_DATA__*/", payload)
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -51,3 +52,4 @@ def main():
 
 if __name__ == "__main__":
     main()
+

@@ -1,5 +1,6 @@
 """Checks for the saved-results dashboard; no model fitting or data downloads."""
 import csv
+import hashlib
 import json
 import math
 from pathlib import Path
@@ -28,6 +29,7 @@ class DashboardTests(unittest.TestCase):
             payload = json.loads(raw)
             self.assertEqual(payload["models"], list(MODELS))
             self.assertEqual(len(payload["rows"]),747)
+            self.assertEqual(payload["source"]["sha256"],hashlib.sha256(Path("results/forecasts.csv").read_bytes()).hexdigest())
             self.assertNotIn("/*__FORECAST_DATA__*/",html)
 
     def test_invalid_csv_does_not_replace_output(self):
@@ -39,3 +41,4 @@ class DashboardTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     export(source, output)
                 self.assertEqual(output.read_text(), "keep existing output")
+
