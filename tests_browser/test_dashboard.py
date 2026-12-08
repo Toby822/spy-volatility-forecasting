@@ -160,3 +160,23 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(len(payload["rows"]),150)
             self.assertEqual(len(payload["source"]["sha256"]),64)
             browser.close()
+
+    def test_directional_error_export_does_not_change_metrics(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#error-direction").select_option("under")
+            self.assertEqual(page.locator("#count").inner_text(),"747")
+            self.assertEqual(page.locator("#rmse").inner_text(),"7.53")
+            with page.expect_download() as download:
+                page.locator("#export-errors").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"errors.csv"
+                download.value.save_as(path)
+                with path.open(encoding="utf-8-sig",newline="") as stream:rows=list(csv.DictReader(stream))
+            self.assertEqual(len(rows),20)
+            self.assertTrue(all(float(row["Error"])<0 for row in rows))
+            page.reload()
+            self.assertEqual(page.locator("#error-direction").input_value(),"under")
+            browser.close()

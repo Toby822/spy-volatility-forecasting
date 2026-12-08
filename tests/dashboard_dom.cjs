@@ -122,3 +122,9 @@ assert.equal(analysis.origins,747);assert.equal(analysis.rows.length,747);assert
 assert.equal(analysis.rows[0].Date,'2023-01-03');assert.equal(analysis.view.sample,'all');
 get('from').value='2030-01-01';get('from').handlers.input();assert.equal(get('export-analysis').disabled,true);get('reset').click();
 console.log('Analysis JSON preserves source attribution, full-precision predictions and view context.');
+
+get('error-direction').value='under';get('error-direction').handlers.change();assert.equal(get('rmse').textContent,'7.53');
+assert(vm.runInContext('currentWorst.every(r=>r[id("model").value]<r.actual)',context));
+get('export-errors').click();assert.equal(downloaded.parts.join('').split('\r\n').length,22);assert(downloaded.parts.join('').includes('"under"'));
+assert.equal(vm.runInContext('rankedErrors([{Date:"x",actual:10,m:10}],"m","under").length',context),0);
+console.log('Directional error lists exclude exact ties and preserve full-sample metrics.');

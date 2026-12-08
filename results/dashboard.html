@@ -17,7 +17,7 @@
 <section class="panel"><h2>Errors by forecast month</h2><p class="small">Select a month to inspect its forecast origins. Counts reflect the current dates and sampling offset, so partial months are not directly comparable.</p><div class="table-wrap"><table><thead><tr><th>Month</th><th>Origins</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="monthly"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast year</h2><p class="small">Selected model and date range. A year with fewer origins is not directly comparable with a complete year.</p><div class="table-wrap"><table><thead><tr><th scope="col">Year</th><th scope="col">Origins</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="yearly"></tbody></table></div></section>
 <section class="panel"><h2>Predicted versus realised</h2><svg id="scatter" viewBox="0 0 600 360" role="img" aria-label="Predicted versus realised volatility with an equality line"></svg><p id="bias" class="small"></p><p class="small">Realised volatility on the horizontal axis; predicted volatility on the vertical axis. The dashed line means an exact prediction. Points above the line overpredict.</p></section>
-<section class="panel"><h2>Largest prediction errors</h2><p class="small">Up to 20 selected origins, ranked by absolute error. Positive error means overprediction. Select an origin to inspect up to ten saved origins on either side, preserving the sampling offset.</p><div class="table-wrap"><table><thead><tr><th scope="col">Origin</th><th scope="col">Realised</th><th scope="col">Predicted</th><th scope="col">Error</th></tr></thead><tbody id="worst"></tbody></table></div></section>
+<section class="panel"><h2>Largest prediction errors</h2><div class="controls"><label>Error direction<select id="error-direction"><option value="">Both directions</option><option value="under">Underprediction only</option><option value="over">Overprediction only</option></select></label><button id="export-errors" type="button">Export listed errors CSV</button></div><p class="small">Up to 20 selected origins, ranked by absolute error. Positive error means overprediction. Direction filters affect only this error list, not the metrics or other charts. Select an origin to inspect up to ten saved origins on either side, preserving the sampling offset.</p><div class="table-wrap"><table><thead><tr><th scope="col">Origin</th><th scope="col">Realised</th><th scope="col">Predicted</th><th scope="col">Error</th></tr></thead><tbody id="worst"></tbody></table></div></section>
 <section class="panel"><h2>Interpretation</h2><p>The VIX gain in the full SPY holdout is small and its paired block-bootstrap interval includes zero. Daily five-session targets overlap, so the forecasts are not independent observations.</p><p>Models were selected on validation data before the holdout. This page reads saved results without fitting models or changing the experiment.</p><p class="small">Source files and methods are in the repository README. This offline page makes no network requests.</p></section>
 </main><script>
 "use strict";
@@ -61,6 +61,7 @@ function draw(rows, model) {
   chart.append(element("text",{x:55,y:308,"font-size":14,fill:"#496170"},rows[0].Date),element("text",{x:980,y:308,"font-size":14,fill:"#496170","text-anchor":"end"},rows[rows.length-1].Date));
 }
 let selectedRows = [];
+let currentWorst = [];
 function csvField(value) { return '"' + String(value).replace(/"/g,'""') + '"'; }
 id("export").addEventListener("click", () => {
   const model=id("model").value;
@@ -91,7 +92,7 @@ id("export-rolling").addEventListener("click",()=>{
 function analysisPayload() {
   return {schema_version:1,source:data.source,
     interpretation:"Historical holdout diagnostics. Realised targets were unknown at forecast time. Daily five-session targets may overlap.",
-    view:{model:id("model").value,benchmark:id("benchmark").value,from:id("from").value,to:id("to").value,sample:id("sample").value||"all"},
+    view:{model:id("model").value,benchmark:id("benchmark").value,from:id("from").value,to:id("to").value,sample:id("sample").value||"all",error_direction:id("error-direction").value||"both"},
     origins:selectedRows.length,rows:selectedRows,
     metrics:data.models.map(model=>({model,...scores(selectedRows,model)}))};
 }
@@ -108,15 +109,27 @@ function restoreView() {
   for (const name of ["from","to"]) id(name).value=params.get(name) || "";
   const benchmark=params.get("benchmark");
   id("benchmark").value=data.models.includes(benchmark) ? benchmark : "GARCH(1,1)";
+  const direction=params.get("error-direction");
+  id("error-direction").value=["under","over"].includes(direction) ? direction : "";
   const sample=params.get("sample");
   id("sample").value=["0","1","2","3","4"].includes(sample) ? sample : "";
 }
 function saveView() {
   const params=new URLSearchParams();
-  for (const name of ["model","benchmark","from","to","sample"]) if (id(name).value) params.set(name,id(name).value);
+  for (const name of ["model","benchmark","from","to","sample","error-direction"]) if (id(name).value) params.set(name,id(name).value);
   history.replaceState(null,"",location.pathname+location.search+"#"+params.toString());
 }
 window.addEventListener("hashchange",()=>{restoreView();update();});
+function rankedErrors(rows,model,direction) {
+  return rows.filter(row=>direction==="under"?row[model]<row.actual:direction==="over"?row[model]>row.actual:true)
+    .sort((a,b)=>Math.abs(b[model]-b.actual)-Math.abs(a[model]-a.actual)||a.Date.localeCompare(b.Date)).slice(0,20);
+}
+id("export-errors").addEventListener("click",()=>{
+  const model=id("model").value;
+  if(!currentWorst.length)return;
+  const rows=[["Origin","Realised","Predicted","Error","Absolute error","Model","Sampling offset","Direction"],...currentWorst.map(row=>[row.Date,row.actual,row[model],row[model]-row.actual,Math.abs(row[model]-row.actual),model,id("sample").value||"all",id("error-direction").value||"both"])];
+  downloadCsv(rows,"spy-listed-errors.csv");
+});
 function inspectOrigin(date) {
   const index=data.rows.findIndex(row=>row.Date===date);
   if(index<0)return;
@@ -196,6 +209,7 @@ function update() {
   const rows = data.rows.filter((row,index) => (offset === "" || index % 5 === Number(offset)) && (!first || row.Date >= first) && (!last || row.Date <= last));
   const model = id("model").value;
   selectedRows = rows;
+  currentWorst=[];id("export-errors").disabled=true;
   id("export-analysis").disabled=!rows.length;
   drawBands(rows,model);
   id("export-rolling").disabled=rows.length<21;
@@ -236,7 +250,8 @@ function update() {
     }
     return tr;
   }));
-  const worst = rows.slice().sort((a,b) => Math.abs(b[model]-b.actual)-Math.abs(a[model]-a.actual) || a.Date.localeCompare(b.Date)).slice(0,20);
+  const worst = rankedErrors(rows,model,id("error-direction").value);
+  currentWorst=worst;id("export-errors").disabled=!worst.length;
   id("worst").replaceChildren(...worst.map(row => {
     const tr=document.createElement("tr");
     for (const value of [row.Date,number(row.actual),number(row[model]),number(row[model]-row.actual)]) {
@@ -265,6 +280,7 @@ function update() {
   draw(rows,model);
   drawRolling(rows,model);
 }
+id("error-direction").addEventListener("change",update);
 id("benchmark").addEventListener("change",update);
 id("model").addEventListener("change",update);
 id("sample").addEventListener("change",update);
