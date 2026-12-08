@@ -131,3 +131,13 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(rows[0]["From origin"],"2023-01-03")
             self.assertTrue(all(row["Window origins"]=="21" for row in rows))
             browser.close()
+
+    def test_realised_volatility_bands_preserve_counts(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            self.assertEqual(page.locator("#regimes tr").count(),4)
+            counts=page.locator("#regimes tr td:nth-child(2)").all_text_contents()
+            self.assertEqual(sum(map(int,counts)),747)
+            browser.close()

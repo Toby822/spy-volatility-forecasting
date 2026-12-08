@@ -13,6 +13,7 @@
 <section class="panel"><h2>Rolling forecast error</h2><button id="export-rolling" type="button">Export rolling error CSV</button><svg id="rolling" viewBox="0 0 1000 250" style="width:100%;height:auto" role="img" aria-label="RMSE over the last 21 selected forecast origins"></svg><p class="small">Each point summarises 21 selected origins, ending at the labelled forecast date. This is retrospective error analysis, not a live indicator. Daily targets may overlap.</p></section>
 <section class="panel"><h2>Paired model comparison</h2><p id="paired" role="status"></p><p class="small">Differences are selected model minus comparison model on the same origins. Wins mean smaller absolute error. These are descriptive paired results, not a significance test.</p></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
+<section class="panel"><h2>Errors by realised volatility band</h2><p class="small">Retrospective bands use realised five-session volatility, which was unknown at forecast time. This is not a deployable regime classifier. Values are annualised percentage points.</p><div class="table-wrap"><table><thead><tr><th>Realised band</th><th>Origins</th><th>Mean realised</th><th>Mean predicted</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="regimes"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast month</h2><p class="small">Select a month to inspect its forecast origins. Counts reflect the current dates and sampling offset, so partial months are not directly comparable.</p><div class="table-wrap"><table><thead><tr><th>Month</th><th>Origins</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="monthly"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast year</h2><p class="small">Selected model and date range. A year with fewer origins is not directly comparable with a complete year.</p><div class="table-wrap"><table><thead><tr><th scope="col">Year</th><th scope="col">Origins</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="yearly"></tbody></table></div></section>
 <section class="panel"><h2>Predicted versus realised</h2><svg id="scatter" viewBox="0 0 600 360" role="img" aria-label="Predicted versus realised volatility with an equality line"></svg><p id="bias" class="small"></p><p class="small">Realised volatility on the horizontal axis; predicted volatility on the vertical axis. The dashed line means an exact prediction. Points above the line overpredict.</p></section>
@@ -110,6 +111,21 @@ function inspectOrigin(date) {
   id("to").value=data.rows[Math.min(data.rows.length-1,index+10)].Date;
   update();
 }
+function realisedBands(rows,model) {
+  return [0,10,20,30].map((lower,index)=>{
+    const upper=[10,20,30,Infinity][index];
+    const sample=rows.filter(row=>row.actual>=lower&&row.actual<upper);
+    const result=sample.length?scores(sample,model):{rmse:null,mae:null};
+    return {label:index===3?"30 and above":`${lower} to below ${upper}`,count:sample.length,actual:sample.length?sample.reduce((n,r)=>n+r.actual,0)/sample.length:null,predicted:sample.length?sample.reduce((n,r)=>n+r[model],0)/sample.length:null,...result};
+  });
+}
+function drawBands(rows,model) {
+  id("regimes").replaceChildren(...realisedBands(rows,model).map(row=>{
+    const tr=document.createElement("tr");
+    for(const value of [row.label,row.count,...[row.actual,row.predicted,row.rmse,row.mae].map(v=>v===null?"—":number(v))]){const td=document.createElement("td");td.textContent=value;tr.append(td);}
+    return tr;
+  }));
+}
 function drawMonthly(rows,model) {
   const months=[...new Set(rows.map(row=>row.Date.slice(0,7)))];
   id("monthly").replaceChildren(...months.map(month=>{
@@ -167,6 +183,7 @@ function update() {
   const rows = data.rows.filter((row,index) => (offset === "" || index % 5 === Number(offset)) && (!first || row.Date >= first) && (!last || row.Date <= last));
   const model = id("model").value;
   selectedRows = rows;
+  drawBands(rows,model);
   id("export-rolling").disabled=rows.length<21;
   drawMonthly(rows,model);
   drawResidual(rows,model);

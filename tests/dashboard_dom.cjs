@@ -111,3 +111,8 @@ console.log('Error-origin drilldowns include context and safely clip archive bou
 get('export-rolling').click();const rollingCsv=downloaded.parts.join('');assert.equal(rollingCsv.split('\r\n').length,729);assert(rollingCsv.includes('"2023-01-03"'));
 vm.runInContext('inspectOrigin(data.rows[0].Date)',context);assert.equal(get('export-rolling').disabled,true);get('reset').click();assert.equal(get('export-rolling').disabled,false);
 console.log('Rolling-error CSV includes complete window boundaries and blocks short samples.');
+
+const bands=vm.runInContext('realisedBands([9.99,10,20,30].map(actual=>({actual,m:actual+2})),"m")',context);
+assert.deepEqual(Array.from(bands,r=>r.count),[1,1,1,1]);assert(bands.every(r=>r.rmse===2));
+assert.equal(get('regimes').children.reduce((n,tr)=>n+tr.children[1].textContent,0),747);
+console.log('Realised bands partition origins at exact boundaries without losing observations.');
