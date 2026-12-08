@@ -103,3 +103,15 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(page.locator("#to").input_value(),"2024-02-29")
             self.assertEqual(page.locator("#monthly tr").count(),1)
             browser.close()
+
+    def test_largest_error_opens_context(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            origin=page.locator("#worst button").first.inner_text()
+            page.locator("#worst button").first.click()
+            self.assertLessEqual(page.locator("#from").input_value(),origin)
+            self.assertGreaterEqual(page.locator("#to").input_value(),origin)
+            self.assertLessEqual(int(page.locator("#count").inner_text()),21)
+            browser.close()

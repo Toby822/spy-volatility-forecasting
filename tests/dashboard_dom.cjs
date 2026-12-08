@@ -34,7 +34,7 @@ assert.equal(get('worst').children.length,20);
 assert.equal(get('scatter').children.filter(n=>n.children.length===1).length,747);
 assert(get('bias').textContent.includes('747 origins'));
 const expectedWorst=vm.runInContext('data.rows.slice().sort((a,b)=>Math.abs(b[data.models[0]]-b.actual)-Math.abs(a[data.models[0]]-a.actual))[0].Date',context);
-assert.equal(get('worst').children[0].children[0].textContent,expectedWorst);
+assert.equal(get('worst').children[0].children[0].children[0].textContent,expectedWorst);
 assert.equal(get('yearly').children.reduce((sum,tr)=>sum+Number(tr.children[1].textContent),0),747);
 get('model').value='GARCH(1,1)';get('model').handlers.change();
 assert(location.hash.includes('model=GARCH'));
@@ -102,3 +102,8 @@ get('reset').click();assert.equal(get('monthly').children.length,36);
 assert.equal(get('monthly').children.reduce((n,tr)=>n+tr.children[1].textContent,0),747);
 get('monthly').children[13].children[0].children[0].click();assert.equal(get('from').value,'2024-02-01');assert.equal(get('to').value,'2024-02-29');assert.equal(get('monthly').children.length,1);get('reset').click();
 console.log('Monthly diagnostics conserve origin counts and handle leap-year drilldowns.');
+
+vm.runInContext('inspectOrigin(data.rows[0].Date)',context);assert.equal(get('count').textContent,'11');
+vm.runInContext('inspectOrigin(data.rows[100].Date)',context);assert.equal(get('count').textContent,'21');
+get('sample').value='0';get('sample').handlers.change();vm.runInContext('inspectOrigin(data.rows[100].Date)',context);assert.equal(get('sample').value,'0');assert.equal(get('count').textContent,'5');get('sample').value='';get('reset').click();
+console.log('Error-origin drilldowns include context and safely clip archive boundaries.');

@@ -16,7 +16,7 @@
 <section class="panel"><h2>Errors by forecast month</h2><p class="small">Select a month to inspect its forecast origins. Counts reflect the current dates and sampling offset, so partial months are not directly comparable.</p><div class="table-wrap"><table><thead><tr><th>Month</th><th>Origins</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="monthly"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast year</h2><p class="small">Selected model and date range. A year with fewer origins is not directly comparable with a complete year.</p><div class="table-wrap"><table><thead><tr><th scope="col">Year</th><th scope="col">Origins</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="yearly"></tbody></table></div></section>
 <section class="panel"><h2>Predicted versus realised</h2><svg id="scatter" viewBox="0 0 600 360" role="img" aria-label="Predicted versus realised volatility with an equality line"></svg><p id="bias" class="small"></p><p class="small">Realised volatility on the horizontal axis; predicted volatility on the vertical axis. The dashed line means an exact prediction. Points above the line overpredict.</p></section>
-<section class="panel"><h2>Largest prediction errors</h2><p class="small">Up to 20 selected origins, ranked by absolute error. Positive error means overprediction.</p><div class="table-wrap"><table><thead><tr><th scope="col">Origin</th><th scope="col">Realised</th><th scope="col">Predicted</th><th scope="col">Error</th></tr></thead><tbody id="worst"></tbody></table></div></section>
+<section class="panel"><h2>Largest prediction errors</h2><p class="small">Up to 20 selected origins, ranked by absolute error. Positive error means overprediction. Select an origin to inspect up to ten saved origins on either side, preserving the sampling offset.</p><div class="table-wrap"><table><thead><tr><th scope="col">Origin</th><th scope="col">Realised</th><th scope="col">Predicted</th><th scope="col">Error</th></tr></thead><tbody id="worst"></tbody></table></div></section>
 <section class="panel"><h2>Interpretation</h2><p>The VIX gain in the full SPY holdout is small and its paired block-bootstrap interval includes zero. Daily five-session targets overlap, so the forecasts are not independent observations.</p><p>Models were selected on validation data before the holdout. This page reads saved results without fitting models or changing the experiment.</p><p class="small">Source files and methods are in the repository README. This offline page makes no network requests.</p></section>
 </main><script>
 "use strict";
@@ -96,6 +96,13 @@ function saveView() {
   history.replaceState(null,"",location.pathname+location.search+"#"+params.toString());
 }
 window.addEventListener("hashchange",()=>{restoreView();update();});
+function inspectOrigin(date) {
+  const index=data.rows.findIndex(row=>row.Date===date);
+  if(index<0)return;
+  id("from").value=data.rows[Math.max(0,index-10)].Date;
+  id("to").value=data.rows[Math.min(data.rows.length-1,index+10)].Date;
+  update();
+}
 function drawMonthly(rows,model) {
   const months=[...new Set(rows.map(row=>row.Date.slice(0,7)))];
   id("monthly").replaceChildren(...months.map(month=>{
@@ -194,7 +201,10 @@ function update() {
   id("worst").replaceChildren(...worst.map(row => {
     const tr=document.createElement("tr");
     for (const value of [row.Date,number(row.actual),number(row[model]),number(row[model]-row.actual)]) {
-      const td=document.createElement("td");td.textContent=value;tr.append(td);
+      const td=document.createElement("td");
+      if(tr.children.length===0){const button=document.createElement("button");button.textContent=value;button.type="button";button.addEventListener("click",()=>inspectOrigin(row.Date));td.append(button);}
+      else td.textContent=value;
+      tr.append(td);
     }
     return tr;
   }));
