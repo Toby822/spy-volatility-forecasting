@@ -9,6 +9,7 @@
 <section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Comparison model<select id="benchmark"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export-metrics" type="button">Export model metrics</button><button id="export" type="button">Export selected CSV</button><button id="reset" type="button">Clear dates</button></section><p class="small">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
 <section class="panel summary" aria-label="Selected model summary" aria-live="polite"><div><strong id="count"></strong>Forecast origins</div><div><strong id="rmse"></strong>RMSE</div><div><strong id="mae"></strong>MAE</div></section>
 <section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
+<section class="panel"><h2>Signed prediction error through time</h2><svg id="residual" viewBox="0 0 1000 320" style="width:100%;height:auto" role="img" aria-label="Predicted minus realised volatility through selected forecast origins"></svg><p class="small">Positive values overpredict realised volatility. The horizontal line is zero error. Retrospective errors use future realised targets and are not live signals.</p></section>
 <section class="panel"><h2>Rolling forecast error</h2><svg id="rolling" viewBox="0 0 1000 250" style="width:100%;height:auto" role="img" aria-label="RMSE over the last 21 selected forecast origins"></svg><p class="small">Each point summarises 21 selected origins, ending at the labelled forecast date. This is retrospective error analysis, not a live indicator. Daily targets may overlap.</p></section>
 <section class="panel"><h2>Paired model comparison</h2><p id="paired" role="status"></p><p class="small">Differences are selected model minus comparison model on the same origins. Wins mean smaller absolute error. These are descriptive paired results, not a significance test.</p></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
@@ -94,6 +95,21 @@ function saveView() {
   history.replaceState(null,"",location.pathname+location.search+"#"+params.toString());
 }
 window.addEventListener("hashchange",()=>{restoreView();update();});
+function drawResidual(rows,model) {
+  const chart=id("residual");chart.replaceChildren();
+  if(!rows.length)return;
+  const maximum=Math.max(1,...rows.map(row=>Math.abs(row[model]-row.actual)))*1.05;
+  chart.append(element("line",{x1:55,x2:980,y1:150,y2:150,stroke:"#526779","stroke-dasharray":"5 5"}));
+  for(const sign of [-1,0,1])chart.append(element("text",{x:45,y:155-sign*125,"text-anchor":"end","font-size":14},number(sign*maximum)));
+  const points=rows.map((row,i)=>`${55+i/Math.max(1,rows.length-1)*925},${150-(row[model]-row.actual)/maximum*125}`).join(" ");
+  chart.append(element("polyline",{points,fill:"none",stroke:"#087d71","stroke-width":1.5}));
+  for(let i=0;i<rows.length;i++) {
+    const row=rows[i],error=row[model]-row.actual;
+    const point=element("circle",{cx:55+i/Math.max(1,rows.length-1)*925,cy:150-error/maximum*125,r:2.5,fill:error<0?"#a63f39":"#087d71"});
+    point.append(element("title",{},`${row.Date}: ${number(error)} points`));chart.append(point);
+  }
+  chart.append(element("text",{x:55,y:308,"font-size":14},rows[0].Date),element("text",{x:980,y:308,"text-anchor":"end","font-size":14},rows[rows.length-1].Date));
+}
 function rollingRmse(rows,model) {
   const result=[];
   let sum=0;
@@ -122,6 +138,7 @@ function update() {
   const rows = data.rows.filter((row,index) => (offset === "" || index % 5 === Number(offset)) && (!first || row.Date >= first) && (!last || row.Date <= last));
   const model = id("model").value;
   selectedRows = rows;
+  drawResidual(rows,model);
   id("export").disabled = rows.length === 0;
   id("export-metrics").disabled = rows.length === 0;
   id("status").textContent = first && last && first > last

@@ -8,7 +8,7 @@ The VIX gain was small: its paired block-bootstrap interval included zero. Addin
 
 ## Offline results dashboard
 
-Open `results/dashboard.html` in a browser to compare the saved holdout predictions and model errors. Select a model to update the chart and summary. Choose a comparison model for paired RMSE/MAE differences and absolute-error wins on the same selected origins. These descriptive comparisons do not replace the saved block-bootstrap analysis. The page works offline and does not refit models.
+Open `results/dashboard.html` in a browser to compare the saved holdout predictions and model errors. Select a model to update the chart and summary. Choose a comparison model for paired RMSE/MAE differences and absolute-error wins on the same selected origins. These descriptive comparisons do not replace the saved block-bootstrap analysis. A zero-centred signed-error chart shows periods of overprediction and underprediction. The page works offline and does not refit models.
 
 Rebuild it with the Python standard library only:
 

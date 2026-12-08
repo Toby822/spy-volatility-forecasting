@@ -79,3 +79,15 @@ class BrowserDashboardTests(unittest.TestCase):
             page.reload()
             self.assertEqual(page.locator("#benchmark").input_value(),"Random forest + VIX")
             browser.close()
+
+    def test_signed_errors_follow_date_selection(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(viewport={"width":390,"height":844})
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            self.assertEqual(page.locator("#residual circle").count(),747)
+            page.locator("#from").fill("2023-01-03")
+            page.locator("#to").fill("2023-01-03")
+            self.assertEqual(page.locator("#residual circle").count(),1)
+            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
+            browser.close()

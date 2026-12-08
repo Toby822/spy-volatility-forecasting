@@ -91,3 +91,9 @@ const paired=vm.runInContext('pairedScores([{actual:10,a:12,b:13},{actual:10,a:8
 assert.equal(paired.rmse,-1);assert.equal(paired.mae,-1);assert.equal(paired.wins,2);assert.equal(paired.ties,0);
 get('benchmark').value=get('model').value;get('benchmark').handlers.change();assert(get('paired').textContent.includes('RMSE 0.00'));assert(get('paired').textContent.includes('1 ties'));
 console.log('Paired comparisons align observations and distinguish ties from wins.');
+
+vm.runInContext('drawResidual([{Date:"a",actual:10,m:12},{Date:"b",actual:10,m:8}],"m")',context);
+const residualPoints=get('residual').children.filter(n=>n.attributes.r);
+assert.equal(residualPoints.length,2);assert(Number(residualPoints[0].attributes.cy)<150);assert(Number(residualPoints[1].attributes.cy)>150);
+vm.runInContext('drawResidual([],"m")',context);assert.equal(get('residual').children.length,0);
+console.log('Signed-error charts put overprediction above zero and clear empty selections.');
