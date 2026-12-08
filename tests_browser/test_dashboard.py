@@ -1,4 +1,5 @@
 """Exercise the actual offline page in Chromium, including downloads and mobile layout."""
+import json
 import csv
 import io
 from pathlib import Path
@@ -140,4 +141,22 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(page.locator("#regimes tr").count(),4)
             counts=page.locator("#regimes tr td:nth-child(2)").all_text_contents()
             self.assertEqual(sum(map(int,counts)),747)
+            browser.close()
+
+    def test_analysis_json_download(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#sample").select_option("0")
+            with page.expect_download() as download:
+                page.locator("#export-analysis").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"analysis.json"
+                download.value.save_as(path)
+                payload=json.loads(path.read_text())
+            self.assertEqual(payload["origins"],150)
+            self.assertEqual(payload["view"]["sample"],"0")
+            self.assertEqual(len(payload["rows"]),150)
+            self.assertEqual(len(payload["source"]["sha256"]),64)
             browser.close()

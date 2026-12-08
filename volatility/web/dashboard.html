@@ -6,7 +6,7 @@
 </style></head><body><main>
 <header><h1>SPY volatility holdout explorer</h1><p>Compare saved five-session volatility forecasts with what happened next. These are historical holdout results, not live forecasts or trading signals.</p></header>
 <p id="source" class="small" style="overflow-wrap:anywhere"></p>
-<section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Comparison model<select id="benchmark"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export-metrics" type="button">Export model metrics</button><button id="export" type="button">Export selected CSV</button><button id="reset" type="button">Clear dates</button></section><p class="small">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
+<section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Comparison model<select id="benchmark"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export-analysis" type="button">Export analysis JSON</button><button id="export-metrics" type="button">Export model metrics</button><button id="export" type="button">Export selected CSV</button><button id="reset" type="button">Clear dates</button></section><p class="small">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
 <section class="panel summary" aria-label="Selected model summary" aria-live="polite"><div><strong id="count"></strong>Forecast origins</div><div><strong id="rmse"></strong>RMSE</div><div><strong id="mae"></strong>MAE</div></section>
 <section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
 <section class="panel"><h2>Signed prediction error through time</h2><svg id="residual" viewBox="0 0 1000 320" style="width:100%;height:auto" role="img" aria-label="Predicted minus realised volatility through selected forecast origins"></svg><p class="small">Positive values overpredict realised volatility. The horizontal line is zero error. Retrospective errors use future realised targets and are not live signals.</p></section>
@@ -87,6 +87,19 @@ id("export-rolling").addEventListener("click",()=>{
   if(!values.length)return;
   const rows=[["From origin","To origin","Window origins","Sampling offset","Model","RMSE"],...values.map((row,i)=>[selectedRows[i].Date,row.Date,21,id("sample").value||"all",model,row.rmse])];
   downloadCsv(rows,"spy-rolling-errors.csv");
+});
+function analysisPayload() {
+  return {schema_version:1,source:data.source,
+    interpretation:"Historical holdout diagnostics. Realised targets were unknown at forecast time. Daily five-session targets may overlap.",
+    view:{model:id("model").value,benchmark:id("benchmark").value,from:id("from").value,to:id("to").value,sample:id("sample").value||"all"},
+    origins:selectedRows.length,rows:selectedRows,
+    metrics:data.models.map(model=>({model,...scores(selectedRows,model)}))};
+}
+id("export-analysis").addEventListener("click",()=>{
+  if(!selectedRows.length)return;
+  const url=URL.createObjectURL(new Blob([JSON.stringify(analysisPayload(),null,2)+"\n"],{type:"application/json"}));
+  const link=document.createElement("a");link.href=url;link.download="spy-holdout-analysis.json";
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 });
 function restoreView() {
   const params=new URLSearchParams(location.hash.slice(1));
@@ -183,6 +196,7 @@ function update() {
   const rows = data.rows.filter((row,index) => (offset === "" || index % 5 === Number(offset)) && (!first || row.Date >= first) && (!last || row.Date <= last));
   const model = id("model").value;
   selectedRows = rows;
+  id("export-analysis").disabled=!rows.length;
   drawBands(rows,model);
   id("export-rolling").disabled=rows.length<21;
   drawMonthly(rows,model);

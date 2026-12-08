@@ -116,3 +116,9 @@ const bands=vm.runInContext('realisedBands([9.99,10,20,30].map(actual=>({actual,
 assert.deepEqual(Array.from(bands,r=>r.count),[1,1,1,1]);assert(bands.every(r=>r.rmse===2));
 assert.equal(get('regimes').children.reduce((n,tr)=>n+tr.children[1].textContent,0),747);
 console.log('Realised bands partition origins at exact boundaries without losing observations.');
+
+get('export-analysis').click();const analysis=JSON.parse(downloaded.parts.join(''));
+assert.equal(analysis.origins,747);assert.equal(analysis.rows.length,747);assert.equal(analysis.metrics.length,5);assert.match(analysis.source.sha256,/^[a-f0-9]{64}$/);
+assert.equal(analysis.rows[0].Date,'2023-01-03');assert.equal(analysis.view.sample,'all');
+get('from').value='2030-01-01';get('from').handlers.input();assert.equal(get('export-analysis').disabled,true);get('reset').click();
+console.log('Analysis JSON preserves source attribution, full-precision predictions and view context.');
