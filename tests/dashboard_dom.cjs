@@ -85,3 +85,9 @@ get('export-metrics').handlers.click();
 assert.equal(downloaded.parts.join('').split('\r\n').length,7);
 assert(downloaded.parts.join('').includes('Selected origins'));
 console.log('Model metric exports retain selection metadata and five model rows.');
+
+
+const paired=vm.runInContext('pairedScores([{actual:10,a:12,b:13},{actual:10,a:8,b:7}],"a","b")',context);
+assert.equal(paired.rmse,-1);assert.equal(paired.mae,-1);assert.equal(paired.wins,2);assert.equal(paired.ties,0);
+get('benchmark').value=get('model').value;get('benchmark').handlers.change();assert(get('paired').textContent.includes('RMSE 0.00'));assert(get('paired').textContent.includes('1 ties'));
+console.log('Paired comparisons align observations and distinguish ties from wins.');

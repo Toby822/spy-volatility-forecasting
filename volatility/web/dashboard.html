@@ -6,10 +6,11 @@
 </style></head><body><main>
 <header><h1>SPY volatility holdout explorer</h1><p>Compare saved five-session volatility forecasts with what happened next. These are historical holdout results, not live forecasts or trading signals.</p></header>
 <p id="source" class="small" style="overflow-wrap:anywhere"></p>
-<section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export-metrics" type="button">Export model metrics</button><button id="export" type="button">Export selected CSV</button><button id="reset" type="button">Clear dates</button></section><p class="small">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
+<section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Comparison model<select id="benchmark"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export-metrics" type="button">Export model metrics</button><button id="export" type="button">Export selected CSV</button><button id="reset" type="button">Clear dates</button></section><p class="small">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
 <section class="panel summary" aria-label="Selected model summary" aria-live="polite"><div><strong id="count"></strong>Forecast origins</div><div><strong id="rmse"></strong>RMSE</div><div><strong id="mae"></strong>MAE</div></section>
 <section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
 <section class="panel"><h2>Rolling forecast error</h2><svg id="rolling" viewBox="0 0 1000 250" style="width:100%;height:auto" role="img" aria-label="RMSE over the last 21 selected forecast origins"></svg><p class="small">Each point summarises 21 selected origins, ending at the labelled forecast date. This is retrospective error analysis, not a live indicator. Daily targets may overlap.</p></section>
+<section class="panel"><h2>Paired model comparison</h2><p id="paired" role="status"></p><p class="small">Differences are selected model minus comparison model on the same origins. Wins mean smaller absolute error. These are descriptive paired results, not a significance test.</p></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast year</h2><p class="small">Selected model and date range. A year with fewer origins is not directly comparable with a complete year.</p><div class="table-wrap"><table><thead><tr><th scope="col">Year</th><th scope="col">Origins</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="yearly"></tbody></table></div></section>
 <section class="panel"><h2>Predicted versus realised</h2><svg id="scatter" viewBox="0 0 600 360" role="img" aria-label="Predicted versus realised volatility with an equality line"></svg><p id="bias" class="small"></p><p class="small">Realised volatility on the horizontal axis; predicted volatility on the vertical axis. The dashed line means an exact prediction. Points above the line overpredict.</p></section>
@@ -22,10 +23,19 @@ const id = name => document.getElementById(name);
 const number = value => value.toFixed(2);
 id("source").textContent=`${data.source.origins} saved origins from ${data.source.filename} · SHA-256 ${data.source.sha256}`;
 const svgNS = "http://www.w3.org/2000/svg";
-for (const model of data.models) id("model").add(new Option(model, model));
+for (const model of data.models) for (const control of ["model","benchmark"]) id(control).add(new Option(model, model));
 function scores(rows, model) {
   const errors = rows.map(row => row[model] - row.actual);
   return {rmse:Math.sqrt(errors.reduce((sum,x)=>sum+x*x,0)/errors.length),mae:errors.reduce((sum,x)=>sum+Math.abs(x),0)/errors.length};
+}
+function pairedScores(rows,model,benchmark) {
+  const current=scores(rows,model),base=scores(rows,benchmark);
+  let wins=0,ties=0;
+  for(const row of rows) {
+    const a=Math.abs(row[model]-row.actual),b=Math.abs(row[benchmark]-row.actual);
+    if(a<b)wins++;else if(a===b)ties++;
+  }
+  return {rmse:current.rmse-base.rmse,mae:current.mae-base.mae,wins,ties};
 }
 function element(name, attributes, text) {
   const node = document.createElementNS(svgNS, name);
@@ -73,12 +83,14 @@ function restoreView() {
   const model=params.get("model");
   id("model").value=data.models.includes(model) ? model : data.models[0];
   for (const name of ["from","to"]) id(name).value=params.get(name) || "";
+  const benchmark=params.get("benchmark");
+  id("benchmark").value=data.models.includes(benchmark) ? benchmark : "GARCH(1,1)";
   const sample=params.get("sample");
   id("sample").value=["0","1","2","3","4"].includes(sample) ? sample : "";
 }
 function saveView() {
   const params=new URLSearchParams();
-  for (const name of ["model","from","to","sample"]) if (id(name).value) params.set(name,id(name).value);
+  for (const name of ["model","benchmark","from","to","sample"]) if (id(name).value) params.set(name,id(name).value);
   history.replaceState(null,"",location.pathname+location.search+"#"+params.toString());
 }
 window.addEventListener("hashchange",()=>{restoreView();update();});
@@ -117,12 +129,15 @@ function update() {
     : rows.length ? "Metrics describe only the selected forecast origins and sampling offset." : "No saved forecasts match these dates.";
   id("count").textContent = rows.length.toLocaleString("en-GB");
   if (!rows.length) {
+    id("paired").textContent="No paired observations.";
     id("rmse").textContent = id("mae").textContent = "—";
     id("range").textContent = "No observations";
     id("model-label").textContent = model;
     id("rolling").replaceChildren(); id("series").replaceChildren(); id("metrics").replaceChildren(); id("yearly").replaceChildren(); id("worst").replaceChildren(); id("scatter").replaceChildren(); id("bias").textContent="";
     return;
   }
+  const comparison=pairedScores(rows,model,id("benchmark").value);
+  id("paired").textContent=`${model} minus ${id("benchmark").value}: RMSE ${number(comparison.rmse)}, MAE ${number(comparison.mae)} points. ${comparison.wins} wins, ${comparison.ties} ties from ${rows.length} origins.`;
   const result = scores(rows,model);
   id("count").textContent = rows.length.toLocaleString("en-GB");
   id("rmse").textContent = number(result.rmse); id("mae").textContent = number(result.mae);
@@ -168,6 +183,7 @@ function update() {
   draw(rows,model);
   drawRolling(rows,model);
 }
+id("benchmark").addEventListener("change",update);
 id("model").addEventListener("change",update);
 id("sample").addEventListener("change",update);
 for (const field of ["from","to"]) id(field).addEventListener("input",update);
@@ -175,4 +191,5 @@ id("reset").addEventListener("click", () => { id("from").value = id("to").value 
 restoreView();
 update();
 </script></body></html>
+
 

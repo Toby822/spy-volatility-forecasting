@@ -8,7 +8,7 @@ The VIX gain was small: its paired block-bootstrap interval included zero. Addin
 
 ## Offline results dashboard
 
-Open `results/dashboard.html` in a browser to compare the saved holdout predictions and model errors. Select a model to update the chart and summary. The page works offline and does not refit models.
+Open `results/dashboard.html` in a browser to compare the saved holdout predictions and model errors. Select a model to update the chart and summary. Choose a comparison model for paired RMSE/MAE differences and absolute-error wins on the same selected origins. These descriptive comparisons do not replace the saved block-bootstrap analysis. The page works offline and does not refit models.
 
 Rebuild it with the Python standard library only:
 
@@ -74,5 +74,6 @@ Daily five-session targets overlap. The saved results include paired moving-bloc
 The code checks the source snapshot before fitting and verifies that changing future prices cannot alter earlier features or forecasts.
 
 To redraw the saved figure, install `requirements-plots.txt` and run `python -m volatility.plot`.
+
 
 

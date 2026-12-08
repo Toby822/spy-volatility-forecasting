@@ -66,3 +66,16 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(rows[0]["Selected origins"],"747")
             self.assertAlmostEqual(float(rows[0]["RMSE"]),7.52575947,places=6)
             browser.close()
+
+
+    def test_paired_model_comparison_and_bookmark(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#benchmark").select_option("Random forest + VIX")
+            self.assertIn("RMSE 0.00",page.locator("#paired").inner_text())
+            self.assertIn("747 ties",page.locator("#paired").inner_text())
+            page.reload()
+            self.assertEqual(page.locator("#benchmark").input_value(),"Random forest + VIX")
+            browser.close()
