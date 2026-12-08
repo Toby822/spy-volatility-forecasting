@@ -115,3 +115,19 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertGreaterEqual(page.locator("#to").input_value(),origin)
             self.assertLessEqual(int(page.locator("#count").inner_text()),21)
             browser.close()
+
+    def test_rolling_error_csv(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            with page.expect_download() as download:
+                page.locator("#export-rolling").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"rolling.csv"
+                download.value.save_as(path)
+                with path.open(encoding="utf-8-sig",newline="") as stream:rows=list(csv.DictReader(stream))
+            self.assertEqual(len(rows),727)
+            self.assertEqual(rows[0]["From origin"],"2023-01-03")
+            self.assertTrue(all(row["Window origins"]=="21" for row in rows))
+            browser.close()

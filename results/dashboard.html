@@ -10,7 +10,7 @@
 <section class="panel summary" aria-label="Selected model summary" aria-live="polite"><div><strong id="count"></strong>Forecast origins</div><div><strong id="rmse"></strong>RMSE</div><div><strong id="mae"></strong>MAE</div></section>
 <section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
 <section class="panel"><h2>Signed prediction error through time</h2><svg id="residual" viewBox="0 0 1000 320" style="width:100%;height:auto" role="img" aria-label="Predicted minus realised volatility through selected forecast origins"></svg><p class="small">Positive values overpredict realised volatility. The horizontal line is zero error. Retrospective errors use future realised targets and are not live signals.</p></section>
-<section class="panel"><h2>Rolling forecast error</h2><svg id="rolling" viewBox="0 0 1000 250" style="width:100%;height:auto" role="img" aria-label="RMSE over the last 21 selected forecast origins"></svg><p class="small">Each point summarises 21 selected origins, ending at the labelled forecast date. This is retrospective error analysis, not a live indicator. Daily targets may overlap.</p></section>
+<section class="panel"><h2>Rolling forecast error</h2><button id="export-rolling" type="button">Export rolling error CSV</button><svg id="rolling" viewBox="0 0 1000 250" style="width:100%;height:auto" role="img" aria-label="RMSE over the last 21 selected forecast origins"></svg><p class="small">Each point summarises 21 selected origins, ending at the labelled forecast date. This is retrospective error analysis, not a live indicator. Daily targets may overlap.</p></section>
 <section class="panel"><h2>Paired model comparison</h2><p id="paired" role="status"></p><p class="small">Differences are selected model minus comparison model on the same origins. Wins mean smaller absolute error. These are descriptive paired results, not a significance test.</p></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast month</h2><p class="small">Select a month to inspect its forecast origins. Counts reflect the current dates and sampling offset, so partial months are not directly comparable.</p><div class="table-wrap"><table><thead><tr><th>Month</th><th>Origins</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="monthly"></tbody></table></div></section>
@@ -79,6 +79,13 @@ id("export-metrics").addEventListener("click",()=>{
     return [selectedRows[0].Date,selectedRows[selectedRows.length-1].Date,id("sample").value||"all",selectedRows.length,model,result.rmse,result.mae];
   })];
   downloadCsv(rows,"spy-model-metrics.csv");
+});
+id("export-rolling").addEventListener("click",()=>{
+  const model=id("model").value;
+  const values=rollingRmse(selectedRows,model);
+  if(!values.length)return;
+  const rows=[["From origin","To origin","Window origins","Sampling offset","Model","RMSE"],...values.map((row,i)=>[selectedRows[i].Date,row.Date,21,id("sample").value||"all",model,row.rmse])];
+  downloadCsv(rows,"spy-rolling-errors.csv");
 });
 function restoreView() {
   const params=new URLSearchParams(location.hash.slice(1));
@@ -160,6 +167,7 @@ function update() {
   const rows = data.rows.filter((row,index) => (offset === "" || index % 5 === Number(offset)) && (!first || row.Date >= first) && (!last || row.Date <= last));
   const model = id("model").value;
   selectedRows = rows;
+  id("export-rolling").disabled=rows.length<21;
   drawMonthly(rows,model);
   drawResidual(rows,model);
   id("export").disabled = rows.length === 0;

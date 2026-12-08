@@ -107,3 +107,7 @@ vm.runInContext('inspectOrigin(data.rows[0].Date)',context);assert.equal(get('co
 vm.runInContext('inspectOrigin(data.rows[100].Date)',context);assert.equal(get('count').textContent,'21');
 get('sample').value='0';get('sample').handlers.change();vm.runInContext('inspectOrigin(data.rows[100].Date)',context);assert.equal(get('sample').value,'0');assert.equal(get('count').textContent,'5');get('sample').value='';get('reset').click();
 console.log('Error-origin drilldowns include context and safely clip archive boundaries.');
+
+get('export-rolling').click();const rollingCsv=downloaded.parts.join('');assert.equal(rollingCsv.split('\r\n').length,729);assert(rollingCsv.includes('"2023-01-03"'));
+vm.runInContext('inspectOrigin(data.rows[0].Date)',context);assert.equal(get('export-rolling').disabled,true);get('reset').click();assert.equal(get('export-rolling').disabled,false);
+console.log('Rolling-error CSV includes complete window boundaries and blocks short samples.');
