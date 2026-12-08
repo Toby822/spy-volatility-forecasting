@@ -97,3 +97,8 @@ const residualPoints=get('residual').children.filter(n=>n.attributes.r);
 assert.equal(residualPoints.length,2);assert(Number(residualPoints[0].attributes.cy)<150);assert(Number(residualPoints[1].attributes.cy)>150);
 vm.runInContext('drawResidual([],"m")',context);assert.equal(get('residual').children.length,0);
 console.log('Signed-error charts put overprediction above zero and clear empty selections.');
+
+get('reset').click();assert.equal(get('monthly').children.length,36);
+assert.equal(get('monthly').children.reduce((n,tr)=>n+tr.children[1].textContent,0),747);
+get('monthly').children[13].children[0].children[0].click();assert.equal(get('from').value,'2024-02-01');assert.equal(get('to').value,'2024-02-29');assert.equal(get('monthly').children.length,1);get('reset').click();
+console.log('Monthly diagnostics conserve origin counts and handle leap-year drilldowns.');

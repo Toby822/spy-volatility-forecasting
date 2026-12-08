@@ -91,3 +91,15 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(page.locator("#residual circle").count(),1)
             self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
             browser.close()
+
+    def test_monthly_diagnostics_drilldown(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            self.assertEqual(page.locator("#monthly tr").count(),36)
+            page.get_by_role("button",name="2024-02",exact=True).click()
+            self.assertEqual(page.locator("#from").input_value(),"2024-02-01")
+            self.assertEqual(page.locator("#to").input_value(),"2024-02-29")
+            self.assertEqual(page.locator("#monthly tr").count(),1)
+            browser.close()
