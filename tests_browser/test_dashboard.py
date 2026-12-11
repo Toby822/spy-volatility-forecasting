@@ -234,3 +234,16 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(len(rows),747)
             self.assertTrue(all(float(row["Difference"])==0 for row in rows))
             browser.close()
+
+    def test_error_distribution_preserves_selected_population(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#sample").select_option("4")
+            counts=page.locator("#error-distribution td:nth-child(2)").all_text_contents()
+            self.assertEqual(sum(map(int,counts)),149)
+            before=page.locator("#error-percentiles").inner_text()
+            page.locator("#error-direction").select_option("under")
+            self.assertEqual(page.locator("#error-percentiles").inner_text(),before)
+            browser.close()

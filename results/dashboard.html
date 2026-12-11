@@ -16,6 +16,7 @@
 <section class="panel"><h2>Paired model comparison</h2><p id="paired" role="status"></p><p class="small">Differences are selected model minus comparison model on the same origins. Wins mean smaller absolute error. These are descriptive paired results, not a significance test.</p></section>
 <section class="panel"><h2>Where paired squared-error differences accumulate</h2><button id="export-loss" type="button">Export paired loss contributions</button><p id="loss-summary" class="small"></p><svg id="loss-chart" viewBox="0 0 1000 300" role="img" aria-label="Cumulative selected-model squared error minus comparison-model squared error" style="width:100%;height:auto"></svg><p class="small">Negative cumulative differences favour the selected model. Units are squared volatility points, not money or trading returns. The table lists up to ten largest absolute contributions. This retrospective view is not a significance test.</p><div class="table-wrap"><table><thead><tr><th>Origin</th><th>Squared-loss difference</th><th>Cumulative difference at origin</th></tr></thead><tbody id="loss-contributions"></tbody></table></div></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
+<section class="panel"><h2>Absolute error distribution</h2><p id="error-percentiles" class="small"></p><p class="small">Errors use the selected model, dates and sampling offset. P50/P90 use nearest rank (ceil(p × count)); these descriptive percentiles do not imply independent observations. Bands are in annualised volatility percentage points.</p><div class="table-wrap"><table><thead><tr><th>Absolute error band</th><th>Origins</th><th>Share of selected origins</th></tr></thead><tbody id="error-distribution"></tbody></table></div></section>
 <section class="panel"><h2>Errors by realised volatility band</h2><p class="small">Retrospective bands use realised five-session volatility, which was unknown at forecast time. This is not a deployable regime classifier. Values are annualised percentage points.</p><div class="table-wrap"><table><thead><tr><th>Realised band</th><th>Origins</th><th>Mean realised</th><th>Mean predicted</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="regimes"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast month</h2><p class="small">Select a month to inspect its forecast origins. Counts reflect the current dates and sampling offset, so partial months are not directly comparable.</p><div class="table-wrap"><table><thead><tr><th>Month</th><th>Origins</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="monthly"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast year</h2><p class="small">Selected model and date range. A year with fewer origins is not directly comparable with a complete year.</p><div class="table-wrap"><table><thead><tr><th scope="col">Year</th><th scope="col">Origins</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="yearly"></tbody></table></div></section>
@@ -150,6 +151,22 @@ function saveView() {
   history.replaceState(null,"",location.pathname+location.search+"#"+params.toString());
 }
 window.addEventListener("hashchange",()=>{restoreView();update();});
+function errorDistribution(rows,model) {
+  const errors=rows.map(row=>Math.abs(row[model]-row.actual)).sort((a,b)=>a-b);
+  const percentile=p=>errors.length?errors[Math.ceil(p*errors.length)-1]:null;
+  const bands=[0,2,5,10,20].map((lower,index)=>{
+    const upper=[2,5,10,20,Infinity][index],count=errors.filter(error=>error>=lower&&error<upper).length;
+    return {label:index===4?"20 and above":`${lower} to below ${upper}`,count,share:errors.length?count/errors.length:null};
+  });
+  return {p50:percentile(.5),p90:percentile(.9),maximum:errors.length?errors.at(-1):null,bands};
+}
+function drawErrorDistribution(rows,model) {
+  const result=errorDistribution(rows,model);
+  id("error-percentiles").textContent=rows.length?`P50 absolute error ${number(result.p50)} · P90 ${number(result.p90)} · Maximum ${number(result.maximum)} points.`:"No selected forecast errors.";
+  id("error-distribution").replaceChildren(...result.bands.map(row=>{
+    const tr=document.createElement("tr");for(const value of [row.label,row.count,row.share===null?"—":(row.share*100).toFixed(1)+"%"]) {const td=document.createElement("td");td.textContent=value;tr.append(td);}return tr;
+  }));
+}
 function pairedLossRows(rows,model,benchmark) {
   let cumulative=0;
   return rows.map(row=>{
@@ -287,6 +304,7 @@ function update() {
   const rows = data.rows.filter((row,index) => (offset === "" || index % 5 === Number(offset)) && (!first || row.Date >= first) && (!last || row.Date <= last));
   const model = id("model").value;
   selectedRows = rows;
+  drawErrorDistribution(rows,model);
   drawLossContributions(rows,model,id("benchmark").value);
   drawOffsets(first,last,model);
   currentWorst=[];id("export-errors").disabled=true;

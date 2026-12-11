@@ -145,3 +145,7 @@ console.log('Offset diagnostics retain the original sampling anchor after date f
 const losses=vm.runInContext('pairedLossRows([{Date:"a",actual:10,m:12,b:13},{Date:"b",actual:10,m:13,b:12}],"m","b")',context);assert.deepEqual(Array.from(losses,r=>r.difference),[-5,5]);assert.deepEqual(Array.from(losses,r=>r.cumulative),[-5,0]);
 get('benchmark').value=get('model').value;get('benchmark').handlers.change();assert(vm.runInContext('pairedLossRows(selectedRows,id("model").value,id("benchmark").value).every(row=>row.difference===0)',context));
 console.log('Paired-loss contributions conserve cumulative differences and use a clear sign convention.');
+
+const distribution=vm.runInContext('errorDistribution([10,12,15,20,30].map(m=>({actual:10,m})),"m")',context);assert.deepEqual(Array.from(distribution.bands,row=>row.count),[1,1,1,1,1]);assert.equal(distribution.p50,5);assert.equal(distribution.p90,20);assert.equal(distribution.maximum,20);
+assert.equal(get('error-distribution').children.reduce((n,tr)=>n+tr.children[1].textContent,0),747);
+console.log('Error distribution partitions boundary values and uses declared nearest-rank percentiles.');
