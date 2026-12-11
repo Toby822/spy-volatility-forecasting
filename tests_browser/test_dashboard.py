@@ -247,3 +247,19 @@ class BrowserDashboardTests(unittest.TestCase):
             page.locator("#error-direction").select_option("under")
             self.assertEqual(page.locator("#error-percentiles").inner_text(),before)
             browser.close()
+
+    def test_grouped_diagnostics_export_population_counts(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            with page.expect_download() as download:
+                page.locator("#export-diagnostics").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"groups.csv";download.value.save_as(path)
+                with path.open(encoding="utf-8-sig",newline="") as stream:rows=list(csv.DictReader(stream))
+            self.assertEqual(len(rows),43)
+            for kind in ["forecast year","forecast month","realised band"]:
+                self.assertEqual(sum(int(row["Origins"]) for row in rows if row["Group type"]==kind),747)
+            self.assertTrue(all(len(row["Source SHA-256"])==64 for row in rows))
+            browser.close()

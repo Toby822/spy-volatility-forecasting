@@ -6,7 +6,7 @@
 </style></head><body><main>
 <header><h1>SPY volatility holdout explorer</h1><p>Compare saved five-session volatility forecasts with what happened next. These are historical holdout results, not live forecasts or trading signals.</p></header>
 <p id="source" class="small" style="overflow-wrap:anywhere"></p>
-<section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Comparison model<select id="benchmark"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export-analysis" type="button">Export analysis JSON</button><button id="export-metrics" type="button">Export model metrics</button><button id="export" type="button">Export selected CSV</button><button id="reset" type="button">Clear dates</button></section><p class="small">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
+<section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Comparison model<select id="benchmark"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export-analysis" type="button">Export analysis JSON</button><button id="export-diagnostics" type="button">Export grouped diagnostics CSV</button><button id="export-metrics" type="button">Export model metrics</button><button id="export" type="button">Export selected CSV</button><button id="reset" type="button">Clear dates</button></section><p class="small">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
 <section class="panel"><h2>Restore saved analysis</h2><label>Analysis JSON file<input id="restore-analysis" type="file" accept=".json,application/json" style="width:100%;max-width:100%"></label><p id="restore-status" role="status" class="small"></p><p class="small">Only validated view settings are restored, and the source CSV fingerprint must match. Imported rows and metrics never replace the saved forecasts.</p></section>
 <section class="panel summary" aria-label="Selected model summary" aria-live="polite"><div><strong id="count"></strong>Forecast origins</div><div><strong id="rmse"></strong>RMSE</div><div><strong id="mae"></strong>MAE</div></section>
 <section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
@@ -151,6 +151,23 @@ function saveView() {
   history.replaceState(null,"",location.pathname+location.search+"#"+params.toString());
 }
 window.addEventListener("hashchange",()=>{restoreView();update();});
+function diagnosticGroups(rows,model) {
+  const result=[];
+  for(const [kind,length] of [["forecast year",4],["forecast month",7]]) {
+    for(const label of [...new Set(rows.map(row=>row.Date.slice(0,length)))]) {
+      const sample=rows.filter(row=>row.Date.startsWith(label));
+      result.push({kind,label,count:sample.length,...scores(sample,model),actual:sample.reduce((n,r)=>n+r.actual,0)/sample.length,predicted:sample.reduce((n,r)=>n+r[model],0)/sample.length});
+    }
+  }
+  for(const band of realisedBands(rows,model))result.push({kind:"realised band",...band});
+  return result;
+}
+id("export-diagnostics").addEventListener("click",()=>{
+  if(!selectedRows.length)return;
+  const model=id("model").value;
+  const rows=[["Group type","Group","Origins","RMSE","MAE","Mean realised","Mean predicted","Model","From filter","To filter","Sampling offset","Source SHA-256","Interpretation"],...diagnosticGroups(selectedRows,model).map(row=>[row.kind,row.label,row.count,row.rmse??"",row.mae??"",row.actual??"",row.predicted??"",model,id("from").value,id("to").value,id("sample").value||"all",data.source.sha256,row.kind==="realised band"?"Retrospective grouping using targets unknown at forecast time":"Selected forecast-origin period"] )];
+  downloadCsv(rows,"spy-grouped-diagnostics.csv");
+});
 function errorDistribution(rows,model) {
   const errors=rows.map(row=>Math.abs(row[model]-row.actual)).sort((a,b)=>a-b);
   const percentile=p=>errors.length?errors[Math.ceil(p*errors.length)-1]:null;
@@ -304,6 +321,7 @@ function update() {
   const rows = data.rows.filter((row,index) => (offset === "" || index % 5 === Number(offset)) && (!first || row.Date >= first) && (!last || row.Date <= last));
   const model = id("model").value;
   selectedRows = rows;
+  id("export-diagnostics").disabled=!rows.length;
   drawErrorDistribution(rows,model);
   drawLossContributions(rows,model,id("benchmark").value);
   drawOffsets(first,last,model);

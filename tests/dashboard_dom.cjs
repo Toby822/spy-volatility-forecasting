@@ -149,3 +149,8 @@ console.log('Paired-loss contributions conserve cumulative differences and use a
 const distribution=vm.runInContext('errorDistribution([10,12,15,20,30].map(m=>({actual:10,m})),"m")',context);assert.deepEqual(Array.from(distribution.bands,row=>row.count),[1,1,1,1,1]);assert.equal(distribution.p50,5);assert.equal(distribution.p90,20);assert.equal(distribution.maximum,20);
 assert.equal(get('error-distribution').children.reduce((n,tr)=>n+tr.children[1].textContent,0),747);
 console.log('Error distribution partitions boundary values and uses declared nearest-rank percentiles.');
+
+const groups=vm.runInContext('diagnosticGroups(selectedRows,id("model").value)',context);assert.equal(groups.length,43);
+for(const kind of ['forecast year','forecast month','realised band'])assert.equal(groups.filter(row=>row.kind===kind).reduce((n,row)=>n+row.count,0),747);
+get('export-diagnostics').click();assert.equal(downloaded.parts.join('').split('\r\n').length,45);assert(downloaded.parts.join('').includes('Retrospective grouping'));
+console.log('Grouped diagnostic exports conserve each population independently and label retrospective grouping.');
