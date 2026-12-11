@@ -12,6 +12,7 @@
 <section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
 <section class="panel"><h2>Signed prediction error through time</h2><svg id="residual" viewBox="0 0 1000 320" style="width:100%;height:auto" role="img" aria-label="Predicted minus realised volatility through selected forecast origins"></svg><p class="small">Positive values overpredict realised volatility. The horizontal line is zero error. Retrospective errors use future realised targets and are not live signals.</p></section>
 <section class="panel"><h2>Rolling forecast error</h2><button id="export-rolling" type="button">Export rolling error CSV</button><svg id="rolling" viewBox="0 0 1000 250" style="width:100%;height:auto" role="img" aria-label="RMSE over the last 21 selected forecast origins"></svg><p class="small">Each point summarises 21 selected origins, ending at the labelled forecast date. This is retrospective error analysis, not a live indicator. Daily targets may overlap.</p></section>
+<section class="panel"><h2>Five non-overlapping offsets</h2><button id="export-offsets" type="button">Export offset comparison CSV</button><p class="small">Each offset uses the original saved-origin index modulo five, before date filtering. This table compares all five offsets within the chosen dates, independently of the Evaluation sample control. Select an offset to inspect it. Five-session targets do not overlap within an offset, but errors can remain serially dependent.</p><div class="table-wrap"><table><thead><tr><th>Offset</th><th>Origins</th><th>RMSE</th><th>MAE</th><th>RMSE minus comparison</th></tr></thead><tbody id="offsets"></tbody></table></div></section>
 <section class="panel"><h2>Paired model comparison</h2><p id="paired" role="status"></p><p class="small">Differences are selected model minus comparison model on the same origins. Wins mean smaller absolute error. These are descriptive paired results, not a significance test.</p></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
 <section class="panel"><h2>Errors by realised volatility band</h2><p class="small">Retrospective bands use realised five-session volatility, which was unknown at forecast time. This is not a deployable regime classifier. Values are annualised percentage points.</p><div class="table-wrap"><table><thead><tr><th>Realised band</th><th>Origins</th><th>Mean realised</th><th>Mean predicted</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="regimes"></tbody></table></div></section>
@@ -148,6 +149,26 @@ function saveView() {
   history.replaceState(null,"",location.pathname+location.search+"#"+params.toString());
 }
 window.addEventListener("hashchange",()=>{restoreView();update();});
+function offsetComparisons(first,last,model,benchmark) {
+  return Array.from({length:5},(_,offset)=>{
+    const rows=data.rows.filter((row,index)=>index%5===offset&&(!first||row.Date>=first)&&(!last||row.Date<=last));
+    return {offset,count:rows.length,...(rows.length?{...scores(rows,model),delta:pairedScores(rows,model,benchmark).rmse}:{rmse:null,mae:null,delta:null})};
+  });
+}
+function drawOffsets(first,last,model) {
+  const comparisons=offsetComparisons(first,last,model,id("benchmark").value);
+  id("export-offsets").disabled=!comparisons.some(row=>row.count);
+  id("offsets").replaceChildren(...comparisons.map(row=>{
+    const tr=document.createElement("tr"),td=document.createElement("td"),button=document.createElement("button");button.type="button";button.textContent=row.offset;
+    button.addEventListener("click",()=>{id("sample").value=String(row.offset);update();});td.append(button);tr.append(td);
+    for(const value of [row.count,...[row.rmse,row.mae,row.delta].map(v=>v===null?"—":number(v))]){const cell=document.createElement("td");cell.textContent=value;tr.append(cell);}return tr;
+  }));
+}
+id("export-offsets").addEventListener("click",()=>{
+  const first=id("from").value,last=id("to").value,model=id("model").value,benchmark=id("benchmark").value;
+  const rows=[["From filter","To filter","Offset","Origins","Model","Comparison model","RMSE","MAE","RMSE difference","Source SHA-256"],...offsetComparisons(first,last,model,benchmark).map(row=>[first,last,row.offset,row.count,model,benchmark,row.rmse??"",row.mae??"",row.delta??"",data.source.sha256])];
+  downloadCsv(rows,"spy-offset-comparison.csv");
+});
 function rankedErrors(rows,model,direction) {
   return rows.filter(row=>direction==="under"?row[model]<row.actual:direction==="over"?row[model]>row.actual:true)
     .sort((a,b)=>Math.abs(b[model]-b.actual)-Math.abs(a[model]-a.actual)||a.Date.localeCompare(b.Date)).slice(0,20);
@@ -237,6 +258,7 @@ function update() {
   const rows = data.rows.filter((row,index) => (offset === "" || index % 5 === Number(offset)) && (!first || row.Date >= first) && (!last || row.Date <= last));
   const model = id("model").value;
   selectedRows = rows;
+  drawOffsets(first,last,model);
   currentWorst=[];id("export-errors").disabled=true;
   id("export-analysis").disabled=!rows.length;
   drawBands(rows,model);

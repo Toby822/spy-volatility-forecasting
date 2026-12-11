@@ -203,3 +203,18 @@ class BrowserDashboardTests(unittest.TestCase):
                 page.wait_for_function("id('restore-status').textContent.includes('Different')")
                 self.assertEqual(page.locator("#sample").input_value(),"0")
             browser.close()
+
+    def test_offset_comparison_preserves_global_anchor(self):
+        with Path("results/forecasts.csv").open(newline="") as stream:
+            saved=list(csv.DictReader(stream))
+        expected=[sum(index%5==offset and row["Date"]>="2024-01-01" for index,row in enumerate(saved)) for offset in range(5)]
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#from").fill("2024-01-01")
+            counts=page.locator("#offsets td:nth-child(2)").all_text_contents()
+            self.assertEqual(list(map(int,counts)),expected)
+            page.locator("#offsets button").nth(4).click()
+            self.assertEqual(page.locator("#sample").input_value(),"4")
+            browser.close()

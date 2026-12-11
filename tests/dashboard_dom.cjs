@@ -136,3 +136,8 @@ assert.throws(()=>vm.runInContext('restoreAnalysis',context)({...restorePayload,
 assert.throws(()=>vm.runInContext('restoreAnalysis',context)({...restorePayload,view:{...restorePayload.view,from:'2025-02-30'}}));
 get('sample').value='';get('sample').handlers.change();
 console.log('Analysis restore validates source identity and dates before changing any view settings.');
+
+const offsets=vm.runInContext('offsetComparisons("","",data.models[0],data.models[2])',context);assert.deepEqual(Array.from(offsets,r=>r.count),[150,150,149,149,149]);assert(Math.abs(offsets[0].rmse-7.10)<0.005);
+get('from').value='2023-01-04';get('from').handlers.input();const shifted=vm.runInContext('offsetComparisons(id("from").value,"",data.models[0],data.models[2])',context);assert.deepEqual(Array.from(shifted,r=>r.count),[149,150,149,149,149]);
+get('offsets').children[4].children[0].children[0].click();assert.equal(get('sample').value,'4');get('sample').value='';get('reset').click();
+console.log('Offset diagnostics retain the original sampling anchor after date filtering.');
