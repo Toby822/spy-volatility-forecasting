@@ -181,3 +181,25 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(page.locator("#error-direction").input_value(),"under")
             browser.close()
 
+
+    def test_saved_analysis_file_restores_only_valid_view(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#sample").select_option("0")
+            with page.expect_download() as download:
+                page.locator("#export-analysis").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"analysis.json"
+                download.value.save_as(path)
+                page.locator("#sample").select_option("")
+                page.locator("#restore-analysis").set_input_files(path)
+                page.wait_for_function("id('restore-status').textContent.startsWith('Restored')")
+                self.assertEqual(page.locator("#count").inner_text(),"150")
+                payload=json.loads(path.read_text());payload["source"]["sha256"]="wrong"
+                path.write_text(json.dumps(payload))
+                page.locator("#restore-analysis").set_input_files(path)
+                page.wait_for_function("id('restore-status').textContent.includes('Different')")
+                self.assertEqual(page.locator("#sample").input_value(),"0")
+            browser.close()

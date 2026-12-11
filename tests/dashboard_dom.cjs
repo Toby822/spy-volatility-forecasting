@@ -129,3 +129,10 @@ get('export-errors').click();assert.equal(downloaded.parts.join('').split('\r\n'
 assert.equal(vm.runInContext('rankedErrors([{Date:"x",actual:10,m:10}],"m","under").length',context),0);
 console.log('Directional error lists exclude exact ties and preserve full-sample metrics.');
 
+
+const restorePayload=JSON.parse(JSON.stringify(vm.runInContext('analysisPayload()',context)));restorePayload.view.sample='0';
+vm.runInContext('restoreAnalysis',context)(restorePayload);assert.equal(get('count').textContent,'150');
+assert.throws(()=>vm.runInContext('restoreAnalysis',context)({...restorePayload,source:{sha256:'wrong'}}));assert.equal(get('sample').value,'0');
+assert.throws(()=>vm.runInContext('restoreAnalysis',context)({...restorePayload,view:{...restorePayload.view,from:'2025-02-30'}}));
+get('sample').value='';get('sample').handlers.change();
+console.log('Analysis restore validates source identity and dates before changing any view settings.');

@@ -7,6 +7,7 @@
 <header><h1>SPY volatility holdout explorer</h1><p>Compare saved five-session volatility forecasts with what happened next. These are historical holdout results, not live forecasts or trading signals.</p></header>
 <p id="source" class="small" style="overflow-wrap:anywhere"></p>
 <section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Comparison model<select id="benchmark"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export-analysis" type="button">Export analysis JSON</button><button id="export-metrics" type="button">Export model metrics</button><button id="export" type="button">Export selected CSV</button><button id="reset" type="button">Clear dates</button></section><p class="small">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
+<section class="panel"><h2>Restore saved analysis</h2><label>Analysis JSON file<input id="restore-analysis" type="file" accept=".json,application/json" style="width:100%;max-width:100%"></label><p id="restore-status" role="status" class="small"></p><p class="small">Only validated view settings are restored, and the source CSV fingerprint must match. Imported rows and metrics never replace the saved forecasts.</p></section>
 <section class="panel summary" aria-label="Selected model summary" aria-live="polite"><div><strong id="count"></strong>Forecast origins</div><div><strong id="rmse"></strong>RMSE</div><div><strong id="mae"></strong>MAE</div></section>
 <section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
 <section class="panel"><h2>Signed prediction error through time</h2><svg id="residual" viewBox="0 0 1000 320" style="width:100%;height:auto" role="img" aria-label="Predicted minus realised volatility through selected forecast origins"></svg><p class="small">Positive values overpredict realised volatility. The horizontal line is zero error. Retrospective errors use future realised targets and are not live signals.</p></section>
@@ -101,6 +102,33 @@ id("export-analysis").addEventListener("click",()=>{
   const url=URL.createObjectURL(new Blob([JSON.stringify(analysisPayload(),null,2)+"\n"],{type:"application/json"}));
   const link=document.createElement("a");link.href=url;link.download="spy-holdout-analysis.json";
   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+function validatedAnalysisView(payload) {
+  if(payload?.schema_version!==1||payload?.source?.sha256!==data.source.sha256)throw new Error("Different or unidentified forecast source.");
+  const view=payload.view;
+  if(!view||typeof view!=="object"||Array.isArray(view)||Object.keys(view).some(key=>!["model","benchmark","from","to","sample","error_direction"].includes(key)))throw new Error("Unsupported view settings.");
+  if(!data.models.includes(view.model)||!data.models.includes(view.benchmark))throw new Error("Unsupported model.");
+  if(!["all","0","1","2","3","4"].includes(view.sample)||!["both","under","over"].includes(view.error_direction))throw new Error("Unsupported sampling or error direction.");
+  const validDate=value=>typeof value==="string"&&Number(value.slice(0,4))>=1&&/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+"T00:00:00Z"))&&new Date(value+"T00:00:00Z").toISOString().slice(0,10)===value;
+  for(const name of ["from","to"])if(typeof view[name]!=="string"||(view[name]&&!validDate(view[name])))throw new Error("Invalid date settings.");
+  if(view.from&&view.to&&view.from>view.to)throw new Error("Reversed date range.");
+  return view;
+}
+function restoreAnalysis(payload) {
+  const view=validatedAnalysisView(payload);
+  for(const name of ["model","benchmark","from","to"])id(name).value=view[name];
+  id("sample").value=view.sample==="all"?"":view.sample;
+  id("error-direction").value=view.error_direction==="both"?"":view.error_direction;
+  update();
+}
+id("restore-analysis").addEventListener("change",async()=>{
+  const file=id("restore-analysis").files[0];if(!file)return;
+  try {
+    if(file.size>5000000)throw new Error("Choose a JSON file under 5 MB.");
+    restoreAnalysis(JSON.parse(await file.text()));
+    id("restore-status").textContent="Restored view using this page's unchanged saved forecasts.";
+  } catch(error){id("restore-status").textContent=`Could not restore: ${error.message}`;}
+  finally{id("restore-analysis").value="";}
 });
 function restoreView() {
   const params=new URLSearchParams(location.hash.slice(1));
