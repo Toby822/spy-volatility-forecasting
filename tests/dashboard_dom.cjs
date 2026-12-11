@@ -154,3 +154,16 @@ const groups=vm.runInContext('diagnosticGroups(selectedRows,id("model").value)',
 for(const kind of ['forecast year','forecast month','realised band'])assert.equal(groups.filter(row=>row.kind===kind).reduce((n,row)=>n+row.count,0),747);
 get('export-diagnostics').click();assert.equal(downloaded.parts.join('').split('\r\n').length,45);assert(downloaded.parts.join('').includes('Retrospective grouping'));
 console.log('Grouped diagnostic exports conserve each population independently and label retrospective grouping.');
+
+location.hash='';events.hashchange();
+assert(get('view-summary').textContent.includes('747 selected origins'));
+let printCalls=0;context.window.print=()=>{printCalls++;};
+get('print-view').handlers.click();assert.equal(printCalls,1);
+get('sample').value='4';get('sample').handlers.change();
+assert(get('view-summary').textContent.includes('149 selected origins'));
+assert(get('view-summary').textContent.includes('offset 4'));
+get('error-direction').value='under';get('error-direction').handlers.change();
+assert(get('view-summary').textContent.includes('Underprediction only'));
+get('from').value='2099-01-01';get('from').handlers.input();
+assert(get('view-summary').textContent.includes('0 selected origins'));
+console.log('Printable reports retain selected models, dates, sample and error-list context, including empty views.');
