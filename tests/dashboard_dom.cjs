@@ -141,3 +141,7 @@ const offsets=vm.runInContext('offsetComparisons("","",data.models[0],data.model
 get('from').value='2023-01-04';get('from').handlers.input();const shifted=vm.runInContext('offsetComparisons(id("from").value,"",data.models[0],data.models[2])',context);assert.deepEqual(Array.from(shifted,r=>r.count),[149,150,149,149,149]);
 get('offsets').children[4].children[0].children[0].click();assert.equal(get('sample').value,'4');get('sample').value='';get('reset').click();
 console.log('Offset diagnostics retain the original sampling anchor after date filtering.');
+
+const losses=vm.runInContext('pairedLossRows([{Date:"a",actual:10,m:12,b:13},{Date:"b",actual:10,m:13,b:12}],"m","b")',context);assert.deepEqual(Array.from(losses,r=>r.difference),[-5,5]);assert.deepEqual(Array.from(losses,r=>r.cumulative),[-5,0]);
+get('benchmark').value=get('model').value;get('benchmark').handlers.change();assert(vm.runInContext('pairedLossRows(selectedRows,id("model").value,id("benchmark").value).every(row=>row.difference===0)',context));
+console.log('Paired-loss contributions conserve cumulative differences and use a clear sign convention.');

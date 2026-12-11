@@ -218,3 +218,19 @@ class BrowserDashboardTests(unittest.TestCase):
             page.locator("#offsets button").nth(4).click()
             self.assertEqual(page.locator("#sample").input_value(),"4")
             browser.close()
+
+    def test_paired_loss_export_and_identical_models(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"])
+            page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#benchmark").select_option("Random forest + VIX")
+            self.assertIn("difference 0.00",page.locator("#loss-summary").inner_text())
+            with page.expect_download() as download:
+                page.locator("#export-loss").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"loss.csv";download.value.save_as(path)
+                with path.open(encoding="utf-8-sig",newline="") as stream:rows=list(csv.DictReader(stream))
+            self.assertEqual(len(rows),747)
+            self.assertTrue(all(float(row["Difference"])==0 for row in rows))
+            browser.close()

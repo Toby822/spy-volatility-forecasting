@@ -14,6 +14,7 @@
 <section class="panel"><h2>Rolling forecast error</h2><button id="export-rolling" type="button">Export rolling error CSV</button><svg id="rolling" viewBox="0 0 1000 250" style="width:100%;height:auto" role="img" aria-label="RMSE over the last 21 selected forecast origins"></svg><p class="small">Each point summarises 21 selected origins, ending at the labelled forecast date. This is retrospective error analysis, not a live indicator. Daily targets may overlap.</p></section>
 <section class="panel"><h2>Five non-overlapping offsets</h2><button id="export-offsets" type="button">Export offset comparison CSV</button><p class="small">Each offset uses the original saved-origin index modulo five, before date filtering. This table compares all five offsets within the chosen dates, independently of the Evaluation sample control. Select an offset to inspect it. Five-session targets do not overlap within an offset, but errors can remain serially dependent.</p><div class="table-wrap"><table><thead><tr><th>Offset</th><th>Origins</th><th>RMSE</th><th>MAE</th><th>RMSE minus comparison</th></tr></thead><tbody id="offsets"></tbody></table></div></section>
 <section class="panel"><h2>Paired model comparison</h2><p id="paired" role="status"></p><p class="small">Differences are selected model minus comparison model on the same origins. Wins mean smaller absolute error. These are descriptive paired results, not a significance test.</p></section>
+<section class="panel"><h2>Where paired squared-error differences accumulate</h2><button id="export-loss" type="button">Export paired loss contributions</button><p id="loss-summary" class="small"></p><svg id="loss-chart" viewBox="0 0 1000 300" role="img" aria-label="Cumulative selected-model squared error minus comparison-model squared error" style="width:100%;height:auto"></svg><p class="small">Negative cumulative differences favour the selected model. Units are squared volatility points, not money or trading returns. The table lists up to ten largest absolute contributions. This retrospective view is not a significance test.</p><div class="table-wrap"><table><thead><tr><th>Origin</th><th>Squared-loss difference</th><th>Cumulative difference at origin</th></tr></thead><tbody id="loss-contributions"></tbody></table></div></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
 <section class="panel"><h2>Errors by realised volatility band</h2><p class="small">Retrospective bands use realised five-session volatility, which was unknown at forecast time. This is not a deployable regime classifier. Values are annualised percentage points.</p><div class="table-wrap"><table><thead><tr><th>Realised band</th><th>Origins</th><th>Mean realised</th><th>Mean predicted</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="regimes"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast month</h2><p class="small">Select a month to inspect its forecast origins. Counts reflect the current dates and sampling offset, so partial months are not directly comparable.</p><div class="table-wrap"><table><thead><tr><th>Month</th><th>Origins</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="monthly"></tbody></table></div></section>
@@ -149,6 +150,34 @@ function saveView() {
   history.replaceState(null,"",location.pathname+location.search+"#"+params.toString());
 }
 window.addEventListener("hashchange",()=>{restoreView();update();});
+function pairedLossRows(rows,model,benchmark) {
+  let cumulative=0;
+  return rows.map(row=>{
+    const selectedLoss=(row[model]-row.actual)**2,benchmarkLoss=(row[benchmark]-row.actual)**2;
+    const difference=selectedLoss-benchmarkLoss;cumulative+=difference;
+    return {Date:row.Date,selectedLoss,benchmarkLoss,difference,cumulative};
+  });
+}
+function drawLossContributions(rows,model,benchmark) {
+  const values=pairedLossRows(rows,model,benchmark),chart=id("loss-chart");chart.replaceChildren();
+  id("export-loss").disabled=!values.length;
+  id("loss-summary").textContent=values.length?`${model} minus ${benchmark}: total squared-loss difference ${number(values.at(-1).cumulative)} from ${values.length} selected origins.`:"No paired observations.";
+  id("loss-contributions").replaceChildren(...values.slice().sort((a,b)=>Math.abs(b.difference)-Math.abs(a.difference)||a.Date.localeCompare(b.Date)).slice(0,10).map(row=>{
+    const tr=document.createElement("tr"),td=document.createElement("td"),button=document.createElement("button");button.textContent=row.Date;button.type="button";button.addEventListener("click",()=>inspectOrigin(row.Date));td.append(button);tr.append(td);
+    for(const value of [row.difference,row.cumulative]){const cell=document.createElement("td");cell.textContent=number(value);tr.append(cell);}return tr;
+  }));
+  if(!values.length)return;
+  const low=Math.min(0,...values.map(row=>row.cumulative)),high=Math.max(0,...values.map(row=>row.cumulative)),span=Math.max(1,high-low);
+  const y=value=>240-(value-low)/span*210;
+  chart.append(element("line",{x1:55,x2:980,y1:y(0),y2:y(0),stroke:"#526779","stroke-dasharray":"5 5"}));
+  for(const value of [low,high])chart.append(element("text",{x:45,y:y(value)+4,"text-anchor":"end","font-size":14},number(value)));
+  chart.append(element("polyline",{points:`55,${y(0)} `+values.map((row,i)=>`${55+(i+1)/values.length*925},${y(row.cumulative)}`).join(" "),fill:"none",stroke:"#087d71","stroke-width":2}));
+  chart.append(element("text",{x:55,y:280,"font-size":14},"Start (zero)"),element("text",{x:980,y:280,"text-anchor":"end","font-size":14},values.at(-1).Date));
+}
+id("export-loss").addEventListener("click",()=>{
+  const model=id("model").value,benchmark=id("benchmark").value;
+  downloadCsv([["Origin","Model","Comparison model","Selected squared error","Comparison squared error","Difference","Cumulative difference","Sampling offset","Source SHA-256"],...pairedLossRows(selectedRows,model,benchmark).map(row=>[row.Date,model,benchmark,row.selectedLoss,row.benchmarkLoss,row.difference,row.cumulative,id("sample").value||"all",data.source.sha256])],"spy-paired-loss.csv");
+});
 function offsetComparisons(first,last,model,benchmark) {
   return Array.from({length:5},(_,offset)=>{
     const rows=data.rows.filter((row,index)=>index%5===offset&&(!first||row.Date>=first)&&(!last||row.Date<=last));
@@ -258,6 +287,7 @@ function update() {
   const rows = data.rows.filter((row,index) => (offset === "" || index % 5 === Number(offset)) && (!first || row.Date >= first) && (!last || row.Date <= last));
   const model = id("model").value;
   selectedRows = rows;
+  drawLossContributions(rows,model,id("benchmark").value);
   drawOffsets(first,last,model);
   currentWorst=[];id("export-errors").disabled=true;
   id("export-analysis").disabled=!rows.length;
