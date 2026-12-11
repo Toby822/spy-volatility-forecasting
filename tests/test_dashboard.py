@@ -3,6 +3,7 @@ from unittest import mock
 from contextlib import contextmanager
 import csv
 import hashlib
+import io
 import json
 import math
 from pathlib import Path
@@ -70,3 +71,19 @@ class DashboardTests(unittest.TestCase):
             self.assertEqual(source.read_bytes(),changed)
             self.assertEqual(payload["rows"][0]["Date"],"2023-01-03")
             self.assertEqual(payload["source"]["sha256"],hashlib.sha256(original).hexdigest())
+
+    def test_ambiguous_or_truncated_rows_preserve_existing_output(self):
+        header=["Date","actual",*MODELS]
+        row=["2025-01-01",10,11,12,13,14,15]
+        cases=[(header+["actual"],row+[20]),(header,row[:-1]),(header,row+[99]),(header,[*row[:2],"",*row[3:]])]
+        with tempfile.TemporaryDirectory() as root:
+            source,output=Path(root)/"malformed.csv",Path(root)/"keep.html"
+            output.write_text("existing result")
+            for columns,values in cases:
+                stream=io.StringIO(newline="")
+                writer=csv.writer(stream)
+                writer.writerow(columns)
+                writer.writerow(values)
+                source.write_text(stream.getvalue())
+                with self.assertRaises(ValueError):export(source,output)
+                self.assertEqual(output.read_text(),"existing result")

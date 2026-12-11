@@ -17,7 +17,7 @@ python -m volatility.dashboard
 python -m unittest tests.test_dashboard -v
 ```
 
-RMSE and MAE are recomputed from the saved forecast CSV. All values are annualised volatility percentage points. The page is a historical diagnostic, not a live forecasting service. The exporter reads the CSV once, so a concurrent source rewrite cannot mix predictions from one version with the fingerprint of another. It embeds the exact forecast CSV’s SHA-256 and original row count so exported views remain traceable to their source. The date and sampling controls affect displayed metrics, not the saved experiment.
+RMSE and MAE are recomputed from the saved forecast CSV. All values are annualised volatility percentage points. The page is a historical diagnostic, not a live forecasting service. CSV validation rejects duplicate column names and missing/extra row fields before replacing an existing page. The exporter reads the CSV once, so a concurrent source rewrite cannot mix predictions from one version with the fingerprint of another. It embeds the exact forecast CSV’s SHA-256 and original row count so exported views remain traceable to their source. The date and sampling controls affect displayed metrics, not the saved experiment.
 
 ## Run
 

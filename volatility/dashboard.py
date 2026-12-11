@@ -14,11 +14,16 @@ TEMPLATE = Path(__file__).with_name("web") / "dashboard.html"
 
 def parse_forecasts(contents):
     reader = csv.DictReader(io.StringIO(contents.decode("utf-8-sig"), newline=""))
+    headers=reader.fieldnames or []
+    if len(headers)!=len(set(headers)):
+        raise ValueError("Forecast CSV column names must be unique")
     required = {"Date", "actual", *MODELS}
     if not required.issubset(reader.fieldnames or []):
         raise ValueError("Forecast CSV must contain Date, actual and all five model columns")
     rows = []
     for raw in reader:
+        if None in raw or any(raw.get(name) in (None, "") for name in required):
+            raise ValueError("Forecast CSV row has missing or extra fields")
         stamp = date.fromisoformat(raw["Date"]).isoformat()
         values = {name: float(raw[name]) for name in ("actual", *MODELS)}
         if not all(math.isfinite(value) and value >= 0 for value in values.values()):
