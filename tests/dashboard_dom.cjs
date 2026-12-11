@@ -128,3 +128,4 @@ assert(vm.runInContext('currentWorst.every(r=>r[id("model").value]<r.actual)',co
 get('export-errors').click();assert.equal(downloaded.parts.join('').split('\r\n').length,22);assert(downloaded.parts.join('').includes('"under"'));
 assert.equal(vm.runInContext('rankedErrors([{Date:"x",actual:10,m:10}],"m","under").length',context),0);
 console.log('Directional error lists exclude exact ties and preserve full-sample metrics.');
+

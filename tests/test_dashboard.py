@@ -1,4 +1,6 @@
 """Checks for the saved-results dashboard; no model fitting or data downloads."""
+from unittest import mock
+from contextlib import contextmanager
 import csv
 import hashlib
 import json
@@ -42,3 +44,29 @@ class DashboardTests(unittest.TestCase):
                     export(source, output)
                 self.assertEqual(output.read_text(), "keep existing output")
 
+
+
+    def test_export_hash_and_predictions_use_one_snapshot(self):
+        original=Path("results/forecasts.csv").read_bytes()
+        changed=original.replace(b"2023-01-03",b"2023-01-02",1)
+        with tempfile.TemporaryDirectory() as root:
+            source,output=Path(root)/"forecasts.csv",Path(root)/"dashboard.html"
+            source.write_bytes(original)
+            open_file=Path.open
+            swapped=False
+            @contextmanager
+            def swap_after_read(path,*args,**kwargs):
+                nonlocal swapped
+                with open_file(path,*args,**kwargs) as stream:
+                    yield stream
+                mode=args[0] if args else kwargs.get("mode","r")
+                if path==source and "r" in mode and not swapped:
+                    swapped=True
+                    with open_file(source,"wb") as stream:stream.write(changed)
+            with mock.patch.object(Path,"open",swap_after_read):
+                export(source,output)
+            payload=json.loads(output.read_text().split("const data = ",1)[1].split(";\nconst id",1)[0])
+            self.assertTrue(swapped)
+            self.assertEqual(source.read_bytes(),changed)
+            self.assertEqual(payload["rows"][0]["Date"],"2023-01-03")
+            self.assertEqual(payload["source"]["sha256"],hashlib.sha256(original).hexdigest())

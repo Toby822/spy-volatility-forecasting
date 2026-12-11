@@ -180,3 +180,4 @@ class BrowserDashboardTests(unittest.TestCase):
             page.reload()
             self.assertEqual(page.locator("#error-direction").input_value(),"under")
             browser.close()
+
