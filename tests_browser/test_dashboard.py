@@ -302,3 +302,13 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertIn("1–25 of 150",page.locator("#origins-status").inner_text())
             self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
             browser.close()
+
+    def test_prediction_bands_conserve_selected_origins(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri()+"#sample=4")
+            self.assertEqual(sum(int(x) for x in page.locator("#calibration td:nth-child(2)").all_text_contents()),149)
+            page.locator("#from").fill("2099-01-01")
+            self.assertTrue(page.locator("#export-calibration").is_disabled())
+            self.assertEqual(sum(int(x) for x in page.locator("#calibration td:nth-child(2)").all_text_contents()),0)
+            browser.close()

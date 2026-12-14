@@ -83,3 +83,5 @@ Use **Print / save analysis as PDF** to produce a report of the current view. Th
 
 
 Browse selected forecast origins pages through every selected row in chronological order, 25 per page, with realised values, both model predictions and signed errors. Filters reset to the first page. CSV/JSON still export every selected row at full precision. Printed reports include only the explicitly labelled current forecast page.
+
+Prediction-band diagnostics group selected origins by the selected model’s saved prediction in fixed [0,10), [10,20), [20,30), and 30+ volatility-point bands. Counts partition the sample once. Mean prediction, mean realised target, signed bias and RMSE are descriptive holdout diagnostics, not a recalibration or significance test. CSV retains full precision and source identity.

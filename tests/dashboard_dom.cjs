@@ -173,3 +173,9 @@ location.hash='';events.hashchange();assert.equal(get('origins').children.length
 get('sample').value='0';get('sample').handlers.change();assert.equal(get('origins').children.length,25);assert(get('origins-status').textContent.includes('of 150'));assert.equal(get('origins-first').disabled,true);
 get('from').value='2099-01-01';get('from').handlers.input();assert.equal(get('origins').children.length,0);assert.equal(get('origins-next').disabled,true);location.hash='';events.hashchange();
 console.log('Forecast-origin pages cover all selected rows and reset safely on filters and empty samples.');
+
+const bandsFn=vm.runInContext('predictionBands',context),predictionGroups=bandsFn([0,10,20,30,40].map(value=>({actual:10,m:value})),'m');
+assert.deepEqual(Array.from(predictionGroups,row=>row.count),[1,1,1,2]);assert.equal(predictionGroups[3].bias,25);assert.equal(bandsFn([],'m')[0].rmse,null);
+assert.equal(vm.runInContext('predictionBands(selectedRows,id("model").value).reduce((n,r)=>n+r.count,0)',context),747);
+get('export-calibration').handlers.click();assert(downloaded.parts.join('').includes('Source SHA-256'));
+console.log('Prediction-band diagnostics partition exact boundaries and retain signed calibration bias.');
