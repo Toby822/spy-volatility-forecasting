@@ -31,6 +31,7 @@
 <section class="panel"><h2>Paired model comparison</h2><p id="paired" role="status"></p><p class="small">Differences are selected model minus comparison model on the same origins. Wins mean smaller absolute error. These are descriptive paired results, not a significance test.</p></section>
 <section class="panel"><h2>Where paired squared-error differences accumulate</h2><button id="export-loss" type="button">Export paired loss contributions</button><p id="loss-summary" class="small"></p><svg id="loss-chart" viewBox="0 0 1000 300" role="img" aria-label="Cumulative selected-model squared error minus comparison-model squared error" style="width:100%;height:auto"></svg><p class="small">Negative cumulative differences favour the selected model. Units are squared volatility points, not money or trading returns. The table lists up to ten largest absolute contributions. This retrospective view is not a significance test.</p><div class="table-wrap"><table><thead><tr><th>Origin</th><th>Squared-loss difference</th><th>Cumulative difference at origin</th></tr></thead><tbody id="loss-contributions"></tbody></table></div></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
+<section class="panel"><h2>Which model had the smallest error?</h2><button id="export-winners" type="button">Export historical model wins CSV</button><p class="small">Absolute errors are compared at saved full precision on each selected origin. Sole wins have one best model. Shared wins count every exactly tied model; fractional credit divides one origin equally between its winners. This retrospective ranking uses realised targets and cannot be used as a live model selector or evidence of significance.</p><div class="table-wrap"><table><thead><tr><th>Model</th><th>Sole wins</th><th>Shared wins</th><th>Fractional origin credit</th><th>Share of credit</th></tr></thead><tbody id="winners"></tbody></table></div></section>
 <section class="panel"><h2>Model error similarity</h2><p id="correlation-status" class="small"></p><button id="export-correlations" type="button">Export error correlations CSV</button><p class="small">Pearson correlations of predicted-minus-realised errors on identical selected origins. Undefined for fewer than two origins or constant errors. Correlation does not establish ensemble benefit, independence or significance; daily five-session targets can overlap.</p><div class="table-wrap"><table><thead><tr id="correlation-head"></tr></thead><tbody id="correlations"></tbody></table></div></section>
 <section class="panel"><h2>Absolute error distribution</h2><p id="error-percentiles" class="small"></p><p class="small">Errors use the selected model, dates and sampling offset. P50/P90 use nearest rank (ceil(p × count)); these descriptive percentiles do not imply independent observations. Bands are in annualised volatility percentage points.</p><div class="table-wrap"><table><thead><tr><th>Absolute error band</th><th>Origins</th><th>Share of selected origins</th></tr></thead><tbody id="error-distribution"></tbody></table></div></section>
 <section class="panel"><h2>Errors by realised volatility band</h2><p class="small">Retrospective bands use realised five-session volatility, which was unknown at forecast time. This is not a deployable regime classifier. Values are annualised percentage points.</p><div class="table-wrap"><table><thead><tr><th>Realised band</th><th>Origins</th><th>Mean realised</th><th>Mean predicted</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="regimes"></tbody></table></div></section>
@@ -340,6 +341,21 @@ function drawRolling(rows,model) {
   }
   chart.append(element("text",{x:55,y:240,"font-size":14},values[0].Date),element("text",{x:980,y:240,"text-anchor":"end","font-size":14},values[values.length-1].Date));
 }
+function modelWins(rows,models) {
+  const result=models.map(model=>({model,sole:0,shared:0,credit:0}));
+  for(const row of rows){
+    const errors=models.map(model=>Math.abs(row[model]-row.actual)),best=Math.min(...errors),winners=errors.map((error,index)=>error===best?index:-1).filter(index=>index>=0);
+    for(const index of winners){result[index][winners.length===1?"sole":"shared"]++;result[index].credit+=1/winners.length;}
+  }
+  return result.map(row=>({...row,share:rows.length?row.credit/rows.length:null}));
+}
+function drawWinners(rows) {
+  id("export-winners").disabled=!rows.length;
+  id("winners").replaceChildren(...modelWins(rows,data.models).map(row=>{
+    const tr=document.createElement("tr");for(const value of [row.model,row.sole,row.shared,number(row.credit),row.share===null?"—":(100*row.share).toFixed(2)+"%"]) {const td=document.createElement("td");td.textContent=value;tr.append(td);}return tr;
+  }));
+}
+id("export-winners").addEventListener("click",()=>downloadCsv([["Model","Sole wins","Shared wins","Fractional origin credit","Share of credit","Selected origins","Sampling offset","From filter","To filter","Source SHA-256"],...modelWins(selectedRows,data.models).map(row=>[row.model,row.sole,row.shared,row.credit,row.share??"",selectedRows.length,id("sample").value||"all",id("from").value,id("to").value,data.source.sha256])],"spy-historical-model-wins.csv"));
 function errorCorrelation(rows,first,second) {
   if(rows.length<2)return null;
   const a=rows.map(row=>row[first]-row.actual),b=rows.map(row=>row[second]-row.actual);
@@ -399,7 +415,7 @@ function update() {
   id("view-summary").textContent=`Model: ${model}. Comparison: ${id("benchmark").value}. ${rows.length} selected origins${rows.length?` from ${rows[0].Date} to ${rows[rows.length-1].Date}`:""}. Requested dates: ${first||"start of archive"} to ${last||"end of archive"}. Sample: ${offset===""?"all daily origins":`every fifth origin, offset ${offset}`}. Largest-error list: ${direction}.`;
 
   id("export-diagnostics").disabled=!rows.length;
-  drawCorrelations(rows);drawCalibration(rows,model);drawErrorDistribution(rows,model);
+  drawWinners(rows);drawCorrelations(rows);drawCalibration(rows,model);drawErrorDistribution(rows,model);
   drawLossContributions(rows,model,id("benchmark").value);
   drawOffsets(first,last,model);
   currentWorst=[];id("export-errors").disabled=true;

@@ -189,3 +189,7 @@ console.log('Rolling comparisons align both models on identical complete windows
 const correlation=vm.runInContext('errorCorrelation',context),correlationRows=[1,2,3].map(x=>({actual:0,a:x,b:2*x,c:-x,k:1}));assert.equal(correlation(correlationRows,'a','b'),1);assert.equal(correlation(correlationRows,'a','c'),-1);assert.equal(correlation(correlationRows,'a','k'),null);assert.equal(correlation(correlationRows.slice(0,1),'a','b'),null);assert.equal(correlation(correlationRows,'a','b'),correlation(correlationRows,'b','a'));
 get('export-correlations').click();assert.equal(downloaded.parts.join('').split('\r\n').length,27);
 console.log('Error correlations align models, preserve symmetry and leave constant or undersized samples undefined.');
+
+const winsFn=vm.runInContext('modelWins',context),tieWins=winsFn([{actual:10,a:9,b:11,c:15},{actual:10,a:10,b:11,c:12}],['a','b','c']);assert.equal(tieWins[0].sole,1);assert.equal(tieWins[0].shared,1);assert.equal(tieWins[0].credit,1.5);assert.equal(tieWins[1].credit,.5);assert.equal(tieWins[2].credit,0);assert.equal(winsFn([],['a'])[0].share,null);
+assert(Math.abs(vm.runInContext('modelWins(selectedRows,data.models).reduce((n,r)=>n+r.credit,0)',context)-747)<1e-9);
+console.log('Historical model wins handle exact ties and conserve one fractional credit per origin.');

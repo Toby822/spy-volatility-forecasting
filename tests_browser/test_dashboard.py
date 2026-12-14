@@ -336,3 +336,16 @@ class BrowserDashboardTests(unittest.TestCase):
             page.locator("#from").fill("2023-01-03");page.locator("#to").fill("2023-01-03")
             self.assertTrue(all(x=="—" for x in page.locator("#correlations td").all_text_contents()))
             browser.close()
+
+    def test_model_win_export_conserves_origin_credit(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            with page.expect_download() as download:page.locator("#export-winners").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"wins.csv";download.value.save_as(path)
+                rows=list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
+            self.assertEqual(len(rows),5)
+            self.assertAlmostEqual(sum(float(row["Fractional origin credit"]) for row in rows),747)
+            self.assertTrue(all(row["Selected origins"]=="747" for row in rows))
+            browser.close()
