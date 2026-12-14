@@ -31,6 +31,7 @@
 <section class="panel"><h2>Paired model comparison</h2><p id="paired" role="status"></p><p class="small">Differences are selected model minus comparison model on the same origins. Wins mean smaller absolute error. These are descriptive paired results, not a significance test.</p></section>
 <section class="panel"><h2>Where paired squared-error differences accumulate</h2><button id="export-loss" type="button">Export paired loss contributions</button><p id="loss-summary" class="small"></p><svg id="loss-chart" viewBox="0 0 1000 300" role="img" aria-label="Cumulative selected-model squared error minus comparison-model squared error" style="width:100%;height:auto"></svg><p class="small">Negative cumulative differences favour the selected model. Units are squared volatility points, not money or trading returns. The table lists up to ten largest absolute contributions. This retrospective view is not a significance test.</p><div class="table-wrap"><table><thead><tr><th>Origin</th><th>Squared-loss difference</th><th>Cumulative difference at origin</th></tr></thead><tbody id="loss-contributions"></tbody></table></div></section>
 <section class="panel"><h2>Model comparison</h2><div class="table-wrap"><table><thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="metrics"></tbody></table></div></section>
+<section class="panel"><h2>Model error similarity</h2><p id="correlation-status" class="small"></p><button id="export-correlations" type="button">Export error correlations CSV</button><p class="small">Pearson correlations of predicted-minus-realised errors on identical selected origins. Undefined for fewer than two origins or constant errors. Correlation does not establish ensemble benefit, independence or significance; daily five-session targets can overlap.</p><div class="table-wrap"><table><thead><tr id="correlation-head"></tr></thead><tbody id="correlations"></tbody></table></div></section>
 <section class="panel"><h2>Absolute error distribution</h2><p id="error-percentiles" class="small"></p><p class="small">Errors use the selected model, dates and sampling offset. P50/P90 use nearest rank (ceil(p × count)); these descriptive percentiles do not imply independent observations. Bands are in annualised volatility percentage points.</p><div class="table-wrap"><table><thead><tr><th>Absolute error band</th><th>Origins</th><th>Share of selected origins</th></tr></thead><tbody id="error-distribution"></tbody></table></div></section>
 <section class="panel"><h2>Errors by realised volatility band</h2><p class="small">Retrospective bands use realised five-session volatility, which was unknown at forecast time. This is not a deployable regime classifier. Values are annualised percentage points.</p><div class="table-wrap"><table><thead><tr><th>Realised band</th><th>Origins</th><th>Mean realised</th><th>Mean predicted</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="regimes"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast month</h2><p class="small">Select a month to inspect its forecast origins. Counts reflect the current dates and sampling offset, so partial months are not directly comparable.</p><div class="table-wrap"><table><thead><tr><th>Month</th><th>Origins</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="monthly"></tbody></table></div></section>
@@ -339,6 +340,22 @@ function drawRolling(rows,model) {
   }
   chart.append(element("text",{x:55,y:240,"font-size":14},values[0].Date),element("text",{x:980,y:240,"text-anchor":"end","font-size":14},values[values.length-1].Date));
 }
+function errorCorrelation(rows,first,second) {
+  if(rows.length<2)return null;
+  const a=rows.map(row=>row[first]-row.actual),b=rows.map(row=>row[second]-row.actual);
+  const meanA=a.reduce((n,x)=>n+x,0)/a.length,meanB=b.reduce((n,x)=>n+x,0)/b.length;
+  let aa=0,bb=0,ab=0;for(let i=0;i<a.length;i++){const x=a[i]-meanA,y=b[i]-meanB;aa+=x*x;bb+=y*y;ab+=x*y;}
+  return aa===0||bb===0?null:Math.max(-1,Math.min(1,ab/Math.sqrt(aa*bb)));
+}
+function drawCorrelations(rows) {
+  id("export-correlations").disabled=!rows.length;id("correlation-status").textContent=`${rows.length} aligned selected origins; values displayed to three decimals.`;
+  id("correlation-head").replaceChildren(...["Model",...data.models].map(value=>{const th=document.createElement("th");th.textContent=value;th.setAttribute("scope","col");return th;}));
+  id("correlations").replaceChildren(...data.models.map(first=>{
+    const tr=document.createElement("tr"),th=document.createElement("th");th.textContent=first;th.setAttribute("scope","row");tr.append(th);
+    for(const second of data.models){const value=errorCorrelation(rows,first,second),td=document.createElement("td");td.textContent=value===null?"—":value.toFixed(3);tr.append(td);}return tr;
+  }));
+}
+id("export-correlations").addEventListener("click",()=>downloadCsv([["First model","Second model","Origins","Error correlation","From filter","To filter","Sampling offset","Source SHA-256"],...data.models.flatMap(first=>data.models.map(second=>[first,second,selectedRows.length,errorCorrelation(selectedRows,first,second)??"",id("from").value,id("to").value,id("sample").value||"all",data.source.sha256]))],"spy-error-correlations.csv"));
 function predictionBands(rows,model) {
   return [0,10,20,30].map((lower,index)=>{
     const upper=[10,20,30,Infinity][index],sample=rows.filter(row=>row[model]>=lower&&row[model]<upper),count=sample.length;
@@ -382,7 +399,7 @@ function update() {
   id("view-summary").textContent=`Model: ${model}. Comparison: ${id("benchmark").value}. ${rows.length} selected origins${rows.length?` from ${rows[0].Date} to ${rows[rows.length-1].Date}`:""}. Requested dates: ${first||"start of archive"} to ${last||"end of archive"}. Sample: ${offset===""?"all daily origins":`every fifth origin, offset ${offset}`}. Largest-error list: ${direction}.`;
 
   id("export-diagnostics").disabled=!rows.length;
-  drawCalibration(rows,model);drawErrorDistribution(rows,model);
+  drawCorrelations(rows);drawCalibration(rows,model);drawErrorDistribution(rows,model);
   drawLossContributions(rows,model,id("benchmark").value);
   drawOffsets(first,last,model);
   currentWorst=[];id("export-errors").disabled=true;

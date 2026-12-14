@@ -185,3 +185,7 @@ assert.equal(pairedWindows.length,2);assert.equal(pairedWindows[0].rmse,2);asser
 get('benchmark').value=get('model').value;get('benchmark').handlers.change();assert.equal(vm.runInContext('pairedRolling(selectedRows,id("model").value,id("benchmark").value).every(row=>row.delta===0)',context),true);
 get('export-rolling').click();assert(downloaded.parts.join('').includes('Comparison RMSE'));assert.equal(get('rolling').children.filter(n=>n.attributes.points).length,2);
 console.log('Rolling comparisons align both models on identical complete windows and retain signed differences.');
+
+const correlation=vm.runInContext('errorCorrelation',context),correlationRows=[1,2,3].map(x=>({actual:0,a:x,b:2*x,c:-x,k:1}));assert.equal(correlation(correlationRows,'a','b'),1);assert.equal(correlation(correlationRows,'a','c'),-1);assert.equal(correlation(correlationRows,'a','k'),null);assert.equal(correlation(correlationRows.slice(0,1),'a','b'),null);assert.equal(correlation(correlationRows,'a','b'),correlation(correlationRows,'b','a'));
+get('export-correlations').click();assert.equal(downloaded.parts.join('').split('\r\n').length,27);
+console.log('Error correlations align models, preserve symmetry and leave constant or undersized samples undefined.');

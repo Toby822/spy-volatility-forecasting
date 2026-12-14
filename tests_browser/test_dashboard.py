@@ -327,3 +327,12 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertTrue(all(float(row["RMSE difference"])==0 for row in rows))
             self.assertTrue(all(row["RMSE"]==row["Comparison RMSE"] for row in rows))
             browser.close()
+
+    def test_error_correlations_handle_single_origin(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            self.assertEqual(page.locator("#correlations tr").count(),5)
+            page.locator("#from").fill("2023-01-03");page.locator("#to").fill("2023-01-03")
+            self.assertTrue(all(x=="—" for x in page.locator("#correlations td").all_text_contents()))
+            browser.close()
