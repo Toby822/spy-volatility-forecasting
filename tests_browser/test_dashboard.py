@@ -374,3 +374,20 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(page.locator("#count").inner_text(),before)
             self.assertTrue(page.locator("#undo-view").is_disabled())
             browser.close()
+
+    def test_analysis_focus_preserves_data_and_prints_all_sections(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(viewport={"width":390,"height":844})
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#analysis-focus").select_option("errors")
+            self.assertFalse(page.locator("#series").is_visible())
+            self.assertTrue(page.locator("#calibration").is_visible())
+            self.assertEqual(page.locator("#count").inner_text(),"747")
+            page.locator("#analysis-focus").select_option("origins")
+            self.assertTrue(page.locator("#origins").is_visible())
+            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
+            page.emulate_media(media="print")
+            self.assertTrue(page.locator("#series").is_visible())
+            self.assertTrue(page.locator("#calibration").is_visible())
+            self.assertFalse(page.locator("#analysis-focus").is_visible())
+            browser.close()

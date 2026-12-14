@@ -201,3 +201,8 @@ console.log('Origin-period comparisons partition the selection exactly at an inc
 location.hash='';events.hashchange();get('sample').value='4';get('sample').handlers.change();get('benchmark').value='Random forest';get('benchmark').handlers.change();vm.runInContext('update()',context);get('undo-view').click();assert.equal(get('sample').value,'4');assert.equal(get('benchmark').value,'GARCH(1,1)');assert.equal(get('undo-view').disabled,true);
 get('from').value='2024-01-01';get('from').handlers.input();get('reset').click();get('undo-view').click();assert.equal(get('from').value,'2024-01-01');assert.equal(get('sample').value,'4');location.hash='';events.hashchange();
 console.log('One-step view undo restores models, dates and anchored samples without changing saved forecasts.');
+
+const beforeFocus=get('count').textContent;get('analysis-focus').value='errors';get('analysis-focus').handlers.change();assert.equal(get('analysis-overview-0').hidden,true);assert.equal(get('analysis-errors-0').hidden,false);assert.equal(get('count').textContent,beforeFocus);
+get('analysis-focus').value='origins';get('analysis-focus').handlers.change();assert.equal(get('analysis-origins-0').hidden,false);assert.equal(get('analysis-errors-0').hidden,true);
+get('analysis-focus').value='all';get('analysis-focus').handlers.change();assert.equal(get('analysis-overview-0').hidden,false);
+console.log('Analysis focus changes only panel visibility while preserving selected data and full report availability.');
