@@ -349,3 +349,15 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertAlmostEqual(sum(float(row["Fractional origin credit"]) for row in rows),747)
             self.assertTrue(all(row["Selected origins"]=="747" for row in rows))
             browser.close()
+
+    def test_period_split_partitions_selected_offset(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri()+"#sample=4")
+            page.locator("#period-split").fill("2024-01-01")
+            self.assertEqual(sum(int(x) for x in page.locator("#periods td:nth-child(2)").all_text_contents()),149)
+            self.assertEqual(page.locator("#count").inner_text(),"149")
+            page.locator("#period-split").fill("")
+            self.assertTrue(page.locator("#export-periods").is_disabled())
+            self.assertEqual(page.locator("#periods tr").count(),0)
+            browser.close()

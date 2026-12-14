@@ -35,6 +35,7 @@
 <section class="panel"><h2>Model error similarity</h2><p id="correlation-status" class="small"></p><button id="export-correlations" type="button">Export error correlations CSV</button><p class="small">Pearson correlations of predicted-minus-realised errors on identical selected origins. Undefined for fewer than two origins or constant errors. Correlation does not establish ensemble benefit, independence or significance; daily five-session targets can overlap.</p><div class="table-wrap"><table><thead><tr id="correlation-head"></tr></thead><tbody id="correlations"></tbody></table></div></section>
 <section class="panel"><h2>Absolute error distribution</h2><p id="error-percentiles" class="small"></p><p class="small">Errors use the selected model, dates and sampling offset. P50/P90 use nearest rank (ceil(p × count)); these descriptive percentiles do not imply independent observations. Bands are in annualised volatility percentage points.</p><div class="table-wrap"><table><thead><tr><th>Absolute error band</th><th>Origins</th><th>Share of selected origins</th></tr></thead><tbody id="error-distribution"></tbody></table></div></section>
 <section class="panel"><h2>Errors by realised volatility band</h2><p class="small">Retrospective bands use realised five-session volatility, which was unknown at forecast time. This is not a deployable regime classifier. Values are annualised percentage points.</p><div class="table-wrap"><table><thead><tr><th>Realised band</th><th>Origins</th><th>Mean realised</th><th>Mean predicted</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="regimes"></tbody></table></div></section>
+<section class="panel"><h2>Compare origin periods</h2><div class="screen-actions"><label>Boundary origin date<input id="period-split" type="date"></label></div><p id="period-status" class="small"></p><button id="export-periods" type="button">Export origin-period comparison CSV</button><p class="small">Partitions the currently selected origins into strictly before versus on/after the boundary. Dates and original sampling offsets remain active. This exploratory split does not retrain models or create a new train/test experiment. Five-session realised targets may overlap across the boundary.</p><div class="table-wrap"><table><thead><tr><th>Period</th><th>Origins</th><th>Selected RMSE</th><th>Selected MAE</th><th>Comparison RMSE</th><th>RMSE difference</th></tr></thead><tbody id="periods"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast month</h2><p class="small">Select a month to inspect its forecast origins. Counts reflect the current dates and sampling offset, so partial months are not directly comparable.</p><div class="table-wrap"><table><thead><tr><th>Month</th><th>Origins</th><th>RMSE</th><th>MAE</th></tr></thead><tbody id="monthly"></tbody></table></div></section>
 <section class="panel"><h2>Errors by forecast year</h2><p class="small">Selected model and date range. A year with fewer origins is not directly comparable with a complete year.</p><div class="table-wrap"><table><thead><tr><th scope="col">Year</th><th scope="col">Origins</th><th scope="col">RMSE</th><th scope="col">MAE</th></tr></thead><tbody id="yearly"></tbody></table></div></section>
 <section class="panel"><h2>Predicted versus realised</h2><svg id="scatter" viewBox="0 0 600 360" role="img" aria-label="Predicted versus realised volatility with an equality line"></svg><p id="bias" class="small"></p><p class="small">Realised volatility on the horizontal axis; predicted volatility on the vertical axis. The dashed line means an exact prediction. Points above the line overpredict.</p></section>
@@ -49,6 +50,7 @@ const id = name => document.getElementById(name);
 const number = value => value.toFixed(2);
 id("source").textContent=`${data.source.origins} saved origins from ${data.source.filename} · SHA-256 ${data.source.sha256}`;
 id("print-view").addEventListener("click",()=>window.print());
+id("period-split").value=data.rows[Math.floor(data.rows.length/2)].Date;
 const svgNS = "http://www.w3.org/2000/svg";
 for (const model of data.models) for (const control of ["model","benchmark"]) id(control).add(new Option(model, model));
 function scores(rows, model) {
@@ -341,6 +343,23 @@ function drawRolling(rows,model) {
   }
   chart.append(element("text",{x:55,y:240,"font-size":14},values[0].Date),element("text",{x:980,y:240,"text-anchor":"end","font-size":14},values[values.length-1].Date));
 }
+function periodComparison(rows,boundary,model,benchmark) {
+  if(!boundary)return [];
+  return [["Before",row=>row.Date<boundary],["On or after",row=>row.Date>=boundary]].map(([label,include])=>{
+    const sample=rows.filter(include),count=sample.length,current=count?scores(sample,model):null,base=count?scores(sample,benchmark):null;
+    return {label,count,first:sample[0]?.Date||"",last:sample.at(-1)?.Date||"",rmse:current?.rmse??null,mae:current?.mae??null,comparison:base?.rmse??null,delta:count?current.rmse-base.rmse:null};
+  });
+}
+function drawPeriods(rows,model) {
+  const boundary=id("period-split").value,benchmark=id("benchmark").value;
+  id("export-periods").disabled=!rows.length||!boundary;
+  id("period-status").textContent=boundary?`Boundary: ${boundary}. Selected model: ${model}. Comparison: ${benchmark}. Local panel setting, not included in analysis JSON or bookmarks.`:"Choose a boundary date to compare selected origins.";
+  id("periods").replaceChildren(...periodComparison(rows,boundary,model,benchmark).map(row=>{
+    const tr=document.createElement("tr");for(const value of [row.label,row.count,...[row.rmse,row.mae,row.comparison,row.delta].map(value=>value===null?"—":number(value))]){const td=document.createElement("td");td.textContent=value;tr.append(td);}return tr;
+  }));
+}
+id("period-split").addEventListener("input",()=>drawPeriods(selectedRows,id("model").value));
+id("export-periods").addEventListener("click",()=>downloadCsv([["Period","Boundary origin date","Origins","First origin","Last origin","Selected model","RMSE","MAE","Comparison model","Comparison RMSE","RMSE difference","Sampling offset","From filter","To filter","Source SHA-256"],...periodComparison(selectedRows,id("period-split").value,id("model").value,id("benchmark").value).map(row=>[row.label,id("period-split").value,row.count,row.first,row.last,id("model").value,row.rmse??"",row.mae??"",id("benchmark").value,row.comparison??"",row.delta??"",id("sample").value||"all",id("from").value,id("to").value,data.source.sha256])],"spy-origin-periods.csv"));
 function modelWins(rows,models) {
   const result=models.map(model=>({model,sole:0,shared:0,credit:0}));
   for(const row of rows){
@@ -415,7 +434,7 @@ function update() {
   id("view-summary").textContent=`Model: ${model}. Comparison: ${id("benchmark").value}. ${rows.length} selected origins${rows.length?` from ${rows[0].Date} to ${rows[rows.length-1].Date}`:""}. Requested dates: ${first||"start of archive"} to ${last||"end of archive"}. Sample: ${offset===""?"all daily origins":`every fifth origin, offset ${offset}`}. Largest-error list: ${direction}.`;
 
   id("export-diagnostics").disabled=!rows.length;
-  drawWinners(rows);drawCorrelations(rows);drawCalibration(rows,model);drawErrorDistribution(rows,model);
+  drawPeriods(rows,model);drawWinners(rows);drawCorrelations(rows);drawCalibration(rows,model);drawErrorDistribution(rows,model);
   drawLossContributions(rows,model,id("benchmark").value);
   drawOffsets(first,last,model);
   currentWorst=[];id("export-errors").disabled=true;
