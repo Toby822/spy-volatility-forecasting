@@ -197,3 +197,7 @@ console.log('Historical model wins handle exact ties and conserve one fractional
 const periodFn=vm.runInContext('periodComparison',context),periodRows=[{Date:'2024-01-01',actual:10,a:12,b:13},{Date:'2024-01-02',actual:10,a:12,b:13}];const periods=periodFn(periodRows,'2024-01-02','a','b');assert.equal(periods[0].count,1);assert.equal(periods[1].count,1);assert.equal(periods[0].delta,-1);assert.equal(periodFn(periodRows,'2023-01-01','a','b')[0].rmse,null);
 get('period-split').value='2024-01-01';get('period-split').handlers.input();assert.equal(get('periods').children.reduce((n,r)=>n+Number(r.children[1].textContent),0),747);get('period-split').value='';get('period-split').handlers.input();assert.equal(get('export-periods').disabled,true);
 console.log('Origin-period comparisons partition the selection exactly at an inclusive boundary without refitting.');
+
+location.hash='';events.hashchange();get('sample').value='4';get('sample').handlers.change();get('benchmark').value='Random forest';get('benchmark').handlers.change();vm.runInContext('update()',context);get('undo-view').click();assert.equal(get('sample').value,'4');assert.equal(get('benchmark').value,'GARCH(1,1)');assert.equal(get('undo-view').disabled,true);
+get('from').value='2024-01-01';get('from').handlers.input();get('reset').click();get('undo-view').click();assert.equal(get('from').value,'2024-01-01');assert.equal(get('sample').value,'4');location.hash='';events.hashchange();
+console.log('One-step view undo restores models, dates and anchored samples without changing saved forecasts.');

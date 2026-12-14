@@ -361,3 +361,16 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertTrue(page.locator("#export-periods").is_disabled())
             self.assertEqual(page.locator("#periods tr").count(),0)
             browser.close()
+
+    def test_view_undo_restores_sample_and_dates_after_drilldown(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            self.assertTrue(page.locator("#undo-view").is_disabled())
+            page.locator("#sample").select_option("4");page.locator("#from").fill("2024-01-01")
+            before=page.locator("#count").inner_text();page.locator("#reset").click();page.locator("#undo-view").click()
+            self.assertEqual(page.locator("#from").input_value(),"2024-01-01")
+            self.assertEqual(page.locator("#sample").input_value(),"4")
+            self.assertEqual(page.locator("#count").inner_text(),before)
+            self.assertTrue(page.locator("#undo-view").is_disabled())
+            browser.close()

@@ -20,7 +20,7 @@
 </style></head><body><main>
 <header><h1>SPY volatility holdout explorer</h1><p>Compare saved five-session volatility forecasts with what happened next. These are historical holdout results, not live forecasts or trading signals.</p></header>
 <p id="source" class="small" style="overflow-wrap:anywhere"></p>
-<section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Comparison model<select id="benchmark"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export-analysis" type="button">Export analysis JSON</button><button id="export-diagnostics" type="button">Export grouped diagnostics CSV</button><button id="export-metrics" type="button">Export model metrics</button><button id="export" type="button">Export selected CSV</button><button id="reset" type="button">Clear dates</button></section><p class="small bookmark-hint">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
+<section class="panel controls" aria-label="Forecast controls"><label>Prediction model<select id="model"></select></label><label>Comparison model<select id="benchmark"></select></label><label>Evaluation sample<select id="sample"><option value="">All daily origins</option><option value="0">Every fifth origin, offset 0</option><option value="1">Every fifth origin, offset 1</option><option value="2">Every fifth origin, offset 2</option><option value="3">Every fifth origin, offset 3</option><option value="4">Every fifth origin, offset 4</option></select></label><label>From origin date<input id="from" type="date"></label><label>To origin date<input id="to" type="date"></label><button id="export-analysis" type="button">Export analysis JSON</button><button id="export-diagnostics" type="button">Export grouped diagnostics CSV</button><button id="export-metrics" type="button">Export model metrics</button><button id="export" type="button">Export selected CSV</button><button id="undo-view" type="button">Undo last view change</button><button id="reset" type="button">Clear dates</button></section><p class="small bookmark-hint">The page address keeps the selected model, dates and sampling offset. Bookmark it to restore this view.</p><p id="status" role="status"></p>
 <section class="panel" aria-label="Analysis report context"><h2>Current analysis view</h2><p id="view-summary"></p><p class="small">Metrics and charts use this sample except the explicitly labelled five-offset comparison. The largest-error and paired-loss tables show up to 20 and 10 origins respectively. This report does not list every saved forecast row. CSV and JSON downloads retain full precision.</p><div class="screen-actions"><button id="print-view" type="button">Print / save analysis as PDF</button></div></section>
 <section id="restore-panel" class="panel"><h2>Restore saved analysis</h2><label>Analysis JSON file<input id="restore-analysis" type="file" accept=".json,application/json" style="width:100%;max-width:100%"></label><p id="restore-status" role="status" class="small"></p><p class="small">Only validated view settings are restored, and the source CSV fingerprint must match. Imported rows and metrics never replace the saved forecasts.</p></section>
 <section class="panel summary" aria-label="Selected model summary" aria-live="polite"><div><strong id="count"></strong>Forecast origins</div><div><strong id="rmse"></strong>RMSE</div><div><strong id="mae"></strong>MAE</div></section>
@@ -423,7 +423,18 @@ for(const [name,action] of [["origins-first","first"],["origins-previous","previ
   const last=Math.max(0,Math.ceil(selectedRows.length/25)-1);
   originsPage=action==="first"?0:action==="last"?last:Math.max(0,Math.min(last,originsPage+(action==="next"?1:-1)));drawOrigins();
 });
+const viewControls=["model","benchmark","from","to","sample","error-direction"];
+let lastView=null,previousView=null;
+id("undo-view").addEventListener("click",()=>{
+  if(!previousView)return;
+  const view=previousView;previousView=null;lastView={...view};
+  for(const name of viewControls)id(name).value=view[name];
+  update();
+});
 function update() {
+  const current=Object.fromEntries(viewControls.map(name=>[name,id(name).value]));
+  if(lastView&&JSON.stringify(lastView)!==JSON.stringify(current))previousView={...lastView};
+  lastView=current;id("undo-view").disabled=!previousView;
   saveView();
   const first = id("from").value, last = id("to").value;
   const offset = id("sample").value;
