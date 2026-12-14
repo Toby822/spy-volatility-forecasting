@@ -179,3 +179,9 @@ assert.deepEqual(Array.from(predictionGroups,row=>row.count),[1,1,1,2]);assert.e
 assert.equal(vm.runInContext('predictionBands(selectedRows,id("model").value).reduce((n,r)=>n+r.count,0)',context),747);
 get('export-calibration').handlers.click();assert(downloaded.parts.join('').includes('Source SHA-256'));
 console.log('Prediction-band diagnostics partition exact boundaries and retain signed calibration bias.');
+
+const pairedRollingFn=vm.runInContext('pairedRolling',context),pairedWindows=pairedRollingFn(Array.from({length:22},(_,i)=>({Date:String(i),actual:10,a:12,b:13})),'a','b');
+assert.equal(pairedWindows.length,2);assert.equal(pairedWindows[0].rmse,2);assert.equal(pairedWindows[0].comparison,3);assert.equal(pairedWindows[0].delta,-1);
+get('benchmark').value=get('model').value;get('benchmark').handlers.change();assert.equal(vm.runInContext('pairedRolling(selectedRows,id("model").value,id("benchmark").value).every(row=>row.delta===0)',context),true);
+get('export-rolling').click();assert(downloaded.parts.join('').includes('Comparison RMSE'));assert.equal(get('rolling').children.filter(n=>n.attributes.points).length,2);
+console.log('Rolling comparisons align both models on identical complete windows and retain signed differences.');

@@ -26,7 +26,7 @@
 <section class="panel summary" aria-label="Selected model summary" aria-live="polite"><div><strong id="count"></strong>Forecast origins</div><div><strong id="rmse"></strong>RMSE</div><div><strong id="mae"></strong>MAE</div></section>
 <section class="panel"><h2>Five-session volatility</h2><p class="small" id="range"></p><svg id="series" viewBox="0 0 1000 320" role="img" aria-label="Historical realised volatility and selected model forecast"></svg><p class="legend small"><span>Realised</span><span id="model-label"></span></p><p class="small">Annualised volatility percentage points. Dates are forecast origins; realised values use the following five trading sessions.</p></section>
 <section class="panel"><h2>Signed prediction error through time</h2><svg id="residual" viewBox="0 0 1000 320" style="width:100%;height:auto" role="img" aria-label="Predicted minus realised volatility through selected forecast origins"></svg><p class="small">Positive values overpredict realised volatility. The horizontal line is zero error. Retrospective errors use future realised targets and are not live signals.</p></section>
-<section class="panel"><h2>Rolling forecast error</h2><button id="export-rolling" type="button">Export rolling error CSV</button><svg id="rolling" viewBox="0 0 1000 250" style="width:100%;height:auto" role="img" aria-label="RMSE over the last 21 selected forecast origins"></svg><p class="small">Each point summarises 21 selected origins, ending at the labelled forecast date. This is retrospective error analysis, not a live indicator. Daily targets may overlap.</p></section>
+<section class="panel"><h2>Rolling forecast error</h2><p id="rolling-legend" class="small"></p><button id="export-rolling" type="button">Export rolling error CSV</button><svg id="rolling" viewBox="0 0 1000 250" style="width:100%;height:auto" role="img" aria-label="RMSE over the last 21 selected forecast origins"></svg><p class="small">Each point summarises 21 selected origins, ending at the labelled forecast date. This is retrospective error analysis, not a live indicator. Daily targets may overlap.</p></section>
 <section class="panel"><h2>Five non-overlapping offsets</h2><button id="export-offsets" type="button">Export offset comparison CSV</button><p class="small">Each offset uses the original saved-origin index modulo five, before date filtering. This table compares all five offsets within the chosen dates, independently of the Evaluation sample control. Select an offset to inspect it. Five-session targets do not overlap within an offset, but errors can remain serially dependent.</p><div class="table-wrap"><table><thead><tr><th>Offset</th><th>Origins</th><th>RMSE</th><th>MAE</th><th>RMSE minus comparison</th></tr></thead><tbody id="offsets"></tbody></table></div></section>
 <section class="panel"><h2>Paired model comparison</h2><p id="paired" role="status"></p><p class="small">Differences are selected model minus comparison model on the same origins. Wins mean smaller absolute error. These are descriptive paired results, not a significance test.</p></section>
 <section class="panel"><h2>Where paired squared-error differences accumulate</h2><button id="export-loss" type="button">Export paired loss contributions</button><p id="loss-summary" class="small"></p><svg id="loss-chart" viewBox="0 0 1000 300" role="img" aria-label="Cumulative selected-model squared error minus comparison-model squared error" style="width:100%;height:auto"></svg><p class="small">Negative cumulative differences favour the selected model. Units are squared volatility points, not money or trading returns. The table lists up to ten largest absolute contributions. This retrospective view is not a significance test.</p><div class="table-wrap"><table><thead><tr><th>Origin</th><th>Squared-loss difference</th><th>Cumulative difference at origin</th></tr></thead><tbody id="loss-contributions"></tbody></table></div></section>
@@ -106,9 +106,9 @@ id("export-metrics").addEventListener("click",()=>{
 });
 id("export-rolling").addEventListener("click",()=>{
   const model=id("model").value;
-  const values=rollingRmse(selectedRows,model);
+  const benchmark=id("benchmark").value,values=pairedRolling(selectedRows,model,benchmark);
   if(!values.length)return;
-  const rows=[["From origin","To origin","Window origins","Sampling offset","Model","RMSE"],...values.map((row,i)=>[selectedRows[i].Date,row.Date,21,id("sample").value||"all",model,row.rmse])];
+  const rows=[["From origin","To origin","Window origins","Sampling offset","Model","RMSE","Comparison model","Comparison RMSE","RMSE difference","Source SHA-256"],...values.map((row,i)=>[selectedRows[i].Date,row.Date,21,id("sample").value||"all",model,row.rmse,benchmark,row.comparison,row.delta,data.source.sha256])];
   downloadCsv(rows,"spy-rolling-errors.csv");
 });
 function analysisPayload() {
@@ -321,15 +321,22 @@ function rollingRmse(rows,model) {
   }
   return result;
 }
+function pairedRolling(rows,model,benchmark) {
+  const comparison=rollingRmse(rows,benchmark);
+  return rollingRmse(rows,model).map((row,index)=>({...row,comparison:comparison[index].rmse,delta:row.rmse-comparison[index].rmse}));
+}
 function drawRolling(rows,model) {
   const chart=id("rolling");chart.replaceChildren();
-  const values=rollingRmse(rows,model);
+  const benchmark=id("benchmark").value,values=pairedRolling(rows,model,benchmark);
+  id("rolling-legend").textContent=`Green: ${model}. Grey: ${benchmark}. Each line uses the same trailing 21 selected origins. CSV difference is selected minus comparison RMSE, not a significance test.`;
   if(!values.length){chart.append(element("text",{x:20,y:60,"font-size":16},"Select at least 21 origins to show rolling error."));return;}
-  const max=Math.max(1,...values.map(row=>row.rmse))*1.05;
+  const max=Math.max(1,...values.flatMap(row=>[row.rmse,row.comparison]))*1.05;
   chart.append(element("text",{x:5,y:25,"font-size":14},number(max)),element("text",{x:5,y:210,"font-size":14},"0"));
-  const points=values.map((row,i)=>`${55+i/Math.max(1,values.length-1)*925},${210-row.rmse/max*185}`).join(" ");
-  chart.append(element("polyline",{points,fill:"none",stroke:"#087d71","stroke-width":2}));
-  if(values.length===1)chart.append(element("circle",{cx:55,cy:210-values[0].rmse/max*185,r:4,fill:"#087d71"}));
+  for(const [key,colour] of [["comparison","#526779"],["rmse","#087d71"]]){
+    const points=values.map((row,i)=>`${55+i/Math.max(1,values.length-1)*925},${210-row[key]/max*185}`).join(" ");
+    chart.append(element("polyline",{points,fill:"none",stroke:colour,"stroke-width":2}));
+    if(values.length===1)chart.append(element("circle",{cx:55,cy:210-values[0][key]/max*185,r:4,fill:colour}));
+  }
   chart.append(element("text",{x:55,y:240,"font-size":14},values[0].Date),element("text",{x:980,y:240,"text-anchor":"end","font-size":14},values[values.length-1].Date));
 }
 function predictionBands(rows,model) {

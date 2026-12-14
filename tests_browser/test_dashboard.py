@@ -312,3 +312,18 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertTrue(page.locator("#export-calibration").is_disabled())
             self.assertEqual(sum(int(x) for x in page.locator("#calibration td:nth-child(2)").all_text_contents()),0)
             browser.close()
+
+    def test_rolling_comparison_aligns_identical_models(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#benchmark").select_option("Random forest + VIX")
+            self.assertEqual(page.locator("#rolling polyline").count(),2)
+            with page.expect_download() as download:page.locator("#export-rolling").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"rolling.csv";download.value.save_as(path)
+                rows=list(csv.DictReader(io.StringIO(path.read_text(encoding="utf-8-sig"))))
+            self.assertEqual(len(rows),727)
+            self.assertTrue(all(float(row["RMSE difference"])==0 for row in rows))
+            self.assertTrue(all(row["RMSE"]==row["Comparison RMSE"] for row in rows))
+            browser.close()
