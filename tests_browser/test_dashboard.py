@@ -288,3 +288,17 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertTrue(pdf.startswith(b"%PDF-"))
             self.assertGreater(len(pdf),1000)
             browser.close()
+
+
+    def test_selected_origin_pages_cover_last_row_and_reset(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(viewport={"width":390,"height":844})
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            self.assertEqual(page.locator("#origins tr").count(),25)
+            page.locator("#origins-last").click();self.assertEqual(page.locator("#origins tr").count(),22)
+            self.assertIn("726–747",page.locator("#origins-status").inner_text())
+            self.assertTrue(page.locator("#origins-next").is_disabled())
+            page.locator("#sample").select_option("0")
+            self.assertIn("1–25 of 150",page.locator("#origins-status").inner_text())
+            self.assertEqual(page.evaluate("document.documentElement.scrollWidth"),390)
+            browser.close()

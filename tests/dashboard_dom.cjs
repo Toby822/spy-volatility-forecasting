@@ -167,3 +167,9 @@ assert(get('view-summary').textContent.includes('Underprediction only'));
 get('from').value='2099-01-01';get('from').handlers.input();
 assert(get('view-summary').textContent.includes('0 selected origins'));
 console.log('Printable reports retain selected models, dates, sample and error-list context, including empty views.');
+
+
+location.hash='';events.hashchange();assert.equal(get('origins').children.length,25);get('origins-last').handlers.click();assert.equal(get('origins').children.length,22);assert(get('origins-status').textContent.includes('726–747'));assert.equal(get('origins-next').disabled,true);
+get('sample').value='0';get('sample').handlers.change();assert.equal(get('origins').children.length,25);assert(get('origins-status').textContent.includes('of 150'));assert.equal(get('origins-first').disabled,true);
+get('from').value='2099-01-01';get('from').handlers.input();assert.equal(get('origins').children.length,0);assert.equal(get('origins-next').disabled,true);location.hash='';events.hashchange();
+console.log('Forecast-origin pages cover all selected rows and reset safely on filters and empty samples.');

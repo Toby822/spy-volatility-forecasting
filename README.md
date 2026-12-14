@@ -80,3 +80,6 @@ To redraw the saved figure, install `requirements-plots.txt` and run `python -m 
 
 
 Use **Print / save analysis as PDF** to produce a report of the current view. The print layout preserves the model, comparison, requested dates, actual selected range, sampling offset, largest-error direction and source fingerprint while hiding input controls. Charts and diagnostic tables remain visible. The five-offset comparison always covers all offsets within the requested dates, as labelled. The ranked error and loss-contribution tables remain capped at 20 and 10 rows; export CSV/JSON for complete records and full precision.
+
+
+Browse selected forecast origins pages through every selected row in chronological order, 25 per page, with realised values, both model predictions and signed errors. Filters reset to the first page. CSV/JSON still export every selected row at full precision. Printed reports include only the explicitly labelled current forecast page.
