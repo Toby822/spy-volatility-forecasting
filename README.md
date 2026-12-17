@@ -110,3 +110,5 @@ Error decomposition shows each model’s mean signed error, squared bias, popula
 Forecast row browsing supports 25/50/100 rows and descending absolute selected-model error with date tie-breaks. Paging reaches the full selected sample, while charts, metrics and existing selection exports keep their original population/order. These display settings are page-local. Analysis-section focus also includes the origin inspector and bias table.
 
 Error-tolerance comparison partitions each model’s selected errors into within an inclusive non-negative point threshold, under beyond it and over beyond it. CSV retains full precision and source/filter context. This is retrospective coverage of point errors, not a confidence level or forecast interval. The tolerance is page-local.
+
+Prediction disagreement ranks selected origins by the range across all five saved predictions. It shows 20 rows and exports the complete ranking, with exact source and filter metadata. Selecting a date opens the independent inspector without narrowing the sample. Prediction spread is not a calibrated uncertainty estimate or an ensemble performance claim.

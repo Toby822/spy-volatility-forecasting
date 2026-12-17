@@ -470,3 +470,14 @@ class BrowserDashboardTests(unittest.TestCase):
             page.locator("#error-tolerance").fill("-1");self.assertTrue(page.locator("#export-tolerance").is_disabled())
             self.assertEqual(page.locator("#tolerance-models tr").count(),0)
             browser.close()
+
+    def test_disagreement_inspection_does_not_change_selection(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            expected=page.locator("#disagreements button").first.inner_text()
+            page.locator("#disagreements button").first.click()
+            self.assertEqual(page.locator("#inspect-date").input_value(),expected)
+            self.assertEqual(page.locator("#inspected-models tr").count(),5)
+            self.assertEqual(page.locator("#count").inner_text(),"747")
+            browser.close()
