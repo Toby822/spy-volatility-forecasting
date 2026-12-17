@@ -43,6 +43,7 @@
 <section id="analysis-overview-4" class="panel"><h2>Predicted versus realised</h2><svg id="scatter" viewBox="0 0 600 360" role="img" aria-label="Predicted versus realised volatility with an equality line"></svg><p id="bias" class="small"></p><p class="small">Realised volatility on the horizontal axis; predicted volatility on the vertical axis. The dashed line means an exact prediction. Points above the line overpredict.</p></section>
 <section id="analysis-errors-2" class="panel"><h2>Errors by predicted volatility band</h2><button id="export-calibration" type="button">Export prediction-band diagnostics CSV</button><p class="small">Fixed bands use the selected model's prediction, not the future realised target. Mean prediction minus mean realised is signed bias. These descriptive holdout groups do not refit or recalibrate the model and do not imply independent observations.</p><div class="table-wrap"><table><thead><tr><th>Predicted band</th><th>Origins</th><th>Mean predicted</th><th>Mean realised</th><th>Bias</th><th>RMSE</th></tr></thead><tbody id="calibration"></tbody></table></div></section>
 <section id="analysis-errors-5" class="panel"><h2>Largest prediction errors</h2><div id="worst-controls" class="controls"><label>Error direction<select id="error-direction"><option value="">Both directions</option><option value="under">Underprediction only</option><option value="over">Overprediction only</option></select></label><button id="export-errors" type="button">Export listed errors CSV</button></div><p class="small">Up to 20 selected origins, ranked by absolute error. Positive error means overprediction. Direction filters affect only this error list, not the metrics or other charts. Select an origin to inspect up to ten saved origins on either side, preserving the sampling offset.</p><div class="table-wrap"><table><thead><tr><th scope="col">Origin</th><th scope="col">Realised</th><th scope="col">Predicted</th><th scope="col">Error</th></tr></thead><tbody id="worst"></tbody></table></div></section>
+<section id="origin-inspector" class="panel"><h2>Inspect one selected origin</h2><div class="controls screen-actions"><label>Exact origin date<input id="inspect-date" type="date"></label><button id="inspect-previous" type="button">Previous selected origin</button><button id="inspect-next" type="button">Next selected origin</button><button id="export-origin" type="button">Export inspected origin CSV</button></div><p id="inspect-status" class="small" role="status"></p><p class="small">Only origins in the active dates and sampling offset are available. This page-local inspection changes no filters or metrics. Errors use future realised targets and are retrospective.</p><div class="table-wrap"><table><thead><tr><th>Model</th><th>Predicted</th><th>Realised</th><th>Signed error</th><th>Absolute error</th></tr></thead><tbody id="inspected-models"></tbody></table></div></section>
 <section id="analysis-origins-0" class="panel"><h2>Browse selected forecast origins</h2><p class="small">Chronological selected origins, 25 per page. Displayed numbers are rounded; existing CSV/JSON exports retain all selected rows at full precision. Select an origin to inspect its saved neighbourhood while retaining the sampling offset.</p><div class="screen-actions controls"><button id="origins-first" type="button">First forecast page</button><button id="origins-previous" type="button">Previous forecast page</button><button id="origins-next" type="button">Next forecast page</button><button id="origins-last" type="button">Last forecast page</button></div><p id="origins-status" role="status" class="small"></p><div class="table-wrap"><table><thead><tr><th>Origin</th><th>Realised</th><th>Selected model</th><th>Comparison model</th><th>Selected error</th></tr></thead><tbody id="origins"></tbody></table></div></section>
 <section class="panel"><h2>Interpretation</h2><p>The VIX gain in the full SPY holdout is small and its paired block-bootstrap interval includes zero. Daily five-session targets overlap, so the forecasts are not independent observations.</p><p>Models were selected on validation data before the holdout. This page reads saved results without fitting models or changing the experiment.</p><p class="small">Source files and methods are in the repository README. This offline page makes no network requests.</p></section>
 </main><script>
@@ -410,6 +411,23 @@ id("export-calibration").addEventListener("click",()=>{
   const model=id("model").value;
   downloadCsv([["Predicted volatility band","Origins","Mean predicted","Mean realised","Bias","RMSE","Model","Sampling offset","From filter","To filter","Source SHA-256"],...predictionBands(selectedRows,model).map(row=>[row.label,row.count,row.predicted??"",row.actual??"",row.bias??"",row.rmse??"",model,id("sample").value||"all",id("from").value,id("to").value,data.source.sha256])],"spy-prediction-bands.csv");
 });
+function inspectedOrigin() { return selectedRows.find(row=>row.Date===id("inspect-date").value); }
+function drawInspectedOrigin() {
+  const row=inspectedOrigin(),index=row?selectedRows.indexOf(row):-1;
+  id("inspect-previous").disabled=index<=0;id("inspect-next").disabled=!row||index===selectedRows.length-1;id("export-origin").disabled=!row;
+  id("inspect-status").textContent=row?`Origin ${row.Date}: ${index+1} of ${selectedRows.length} selected origins.`:"Choose an exact selected origin. Weekends, missing dates and excluded sampling offsets are unavailable.";
+  id("inspected-models").replaceChildren(...(row?data.models:[]).map(model=>{
+    const tr=document.createElement("tr");for(const value of [model,...[row[model],row.actual,row[model]-row.actual,Math.abs(row[model]-row.actual)].map(number)]){const td=document.createElement("td");td.textContent=value;tr.append(td);}return tr;
+  }));
+}
+id("inspect-date").addEventListener("input",drawInspectedOrigin);
+for(const [name,step] of [["inspect-previous",-1],["inspect-next",1]])id(name).addEventListener("click",()=>{
+  const row=inspectedOrigin(),index=selectedRows.indexOf(row),next=selectedRows[index+step];if(!row||!next)return;id("inspect-date").value=next.Date;drawInspectedOrigin();
+});
+id("export-origin").addEventListener("click",()=>{
+  const row=inspectedOrigin();if(!row)return;
+  downloadCsv([["Origin","Model","Prediction","Realised","Signed error","Absolute error","Sampling offset","From filter","To filter","Source SHA-256"],...data.models.map(model=>[row.Date,model,row[model],row.actual,row[model]-row.actual,Math.abs(row[model]-row.actual),id("sample").value||"all",id("from").value,id("to").value,data.source.sha256])],"spy-inspected-origin.csv");
+});
 let originsPage=0;
 function drawOrigins() {
   const first=originsPage*25,rows=selectedRows.slice(first,first+25),model=id("model").value,benchmark=id("benchmark").value;
@@ -451,7 +469,7 @@ function update() {
   const offset = id("sample").value;
   const rows = data.rows.filter((row,index) => (offset === "" || index % 5 === Number(offset)) && (!first || row.Date >= first) && (!last || row.Date <= last));
   const model = id("model").value;
-  selectedRows = rows;originsPage=0;drawOrigins();
+  selectedRows = rows;originsPage=0;drawOrigins();drawInspectedOrigin();
   const direction={"":"Both directions",under:"Underprediction only",over:"Overprediction only"}[id("error-direction").value];
   id("view-summary").textContent=`Model: ${model}. Comparison: ${id("benchmark").value}. ${rows.length} selected origins${rows.length?` from ${rows[0].Date} to ${rows[rows.length-1].Date}`:""}. Requested dates: ${first||"start of archive"} to ${last||"end of archive"}. Sample: ${offset===""?"all daily origins":`every fifth origin, offset ${offset}`}. Largest-error list: ${direction}.`;
 
@@ -540,6 +558,7 @@ restoreView();
 update();
 drawFocus();
 </script></body></html>
+
 
 
 

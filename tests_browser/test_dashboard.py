@@ -391,3 +391,28 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertTrue(page.locator("#calibration").is_visible())
             self.assertFalse(page.locator("#analysis-focus").is_visible())
             browser.close()
+
+
+    def test_exact_origin_inspection_preserves_sample_and_exports(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#sample").select_option("2")
+            dates=page.evaluate("selectedRows.map(row=>row.Date)")
+            count=page.locator("#count").inner_text()
+            page.locator("#inspect-date").fill(dates[0])
+            self.assertEqual(page.locator("#inspected-models tr").count(),5)
+            self.assertTrue(page.locator("#inspect-previous").is_disabled())
+            page.locator("#inspect-next").click()
+            self.assertEqual(page.locator("#inspect-date").input_value(),dates[1])
+            self.assertEqual(page.locator("#count").inner_text(),count)
+            with page.expect_download() as pending:page.locator("#export-origin").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"origin.csv";pending.value.save_as(path)
+                with path.open(encoding="utf-8-sig",newline="") as stream:rows=list(csv.DictReader(stream))
+            self.assertEqual(len(rows),5)
+            self.assertTrue(all(row["Origin"]==dates[1] and row["Sampling offset"]=="2" and len(row["Source SHA-256"])==64 for row in rows))
+            page.locator("#inspect-date").fill("2000-01-01")
+            self.assertEqual(page.locator("#inspected-models tr").count(),0)
+            self.assertTrue(page.locator("#export-origin").is_disabled())
+            browser.close()

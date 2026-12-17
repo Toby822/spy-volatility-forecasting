@@ -206,3 +206,11 @@ const beforeFocus=get('count').textContent;get('analysis-focus').value='errors';
 get('analysis-focus').value='origins';get('analysis-focus').handlers.change();assert.equal(get('analysis-origins-0').hidden,false);assert.equal(get('analysis-errors-0').hidden,true);
 get('analysis-focus').value='all';get('analysis-focus').handlers.change();assert.equal(get('analysis-overview-0').hidden,false);
 console.log('Analysis focus changes only panel visibility while preserving selected data and full report availability.');
+
+
+get('reset').click();get('sample').value='';get('sample').handlers.change();
+const inspected=vm.runInContext('selectedRows[0]',context);get('inspect-date').value=inspected.Date;get('inspect-date').handlers.input();
+assert.equal(get('inspected-models').children.length,5);assert.equal(get('inspect-previous').disabled,true);
+get('inspect-next').click();assert.equal(get('inspect-date').value,vm.runInContext('selectedRows[1].Date',context));get('export-origin').click();assert(downloaded.parts.join('').includes('Source SHA-256'));
+get('inspect-date').value='2000-01-01';get('inspect-date').handlers.input();assert.equal(get('inspected-models').children.length,0);assert.equal(get('export-origin').disabled,true);
+console.log('Origin inspection follows the active sample and exports source context.');

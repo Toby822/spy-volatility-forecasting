@@ -97,3 +97,6 @@ Origin-period comparison partitions the active selected sample strictly before v
 Undo last view change restores one prior configuration of model, comparison, dates, sampling offset and error-list direction, including Clear dates and origin/month drilldowns. Repeated updates with unchanged settings do not erase the prior view. Undo is page-local and clears after use/reload. Auxiliary period-boundary controls are independent.
 
 Choose analysis sections focuses the long page on forecast overview, model comparisons, error diagnostics or selected forecast rows. This page-local navigation setting changes no underlying selection, metrics, exports or stored predictions. It resets on reload. Print output includes every analysis section regardless of display focus; row pagination remains explicitly scoped.
+
+
+Inspect one selected origin compares all five saved model predictions and signed/absolute errors without changing filters. Exact unavailable dates show no rows. Previous/next follows the current selected sample. CSV retains full precision, source fingerprint and filter context. Inspection is page-local and retrospective.
