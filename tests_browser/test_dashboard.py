@@ -445,3 +445,17 @@ class BrowserDashboardTests(unittest.TestCase):
                 self.assertAlmostEqual(float(row["Squared bias"])+float(row["Population error variance"]),float(row["MSE"]),places=8)
                 self.assertEqual(row["Sampling offset"],"3")
             browser.close()
+
+    def test_forecast_table_size_and_error_order(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri());page.locator("#origins-size").select_option("100")
+            self.assertEqual(page.locator("#origins tr").count(),100)
+            page.locator("#origins-last").click();self.assertEqual(page.locator("#origins tr").count(),47)
+            page.locator("#origins-order").select_option("error")
+            expected=page.evaluate("orderedOrigins()[0].Date")
+            self.assertEqual(page.locator("#origins button").first.inner_text(),expected)
+            self.assertEqual(page.locator("#count").inner_text(),"747")
+            page.locator("#analysis-focus").select_option("origins")
+            self.assertTrue(page.locator("#origin-inspector").is_visible());self.assertFalse(page.locator("#bias-decomposition").is_visible())
+            browser.close()

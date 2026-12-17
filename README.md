@@ -106,3 +106,5 @@ Rolling error windows can use 5, 21 (default) or 63 selected origins. Both model
 Selected-row and model-metric CSVs include the exact forecast-source SHA-256. Row exports additionally retain comparison model, sampling offset and requested date filters, so separately shared CSVs remain traceable without their original page. Existing numeric columns retain full precision and order.
 
 Error decomposition shows each model’s mean signed error, squared bias, population error variance and MSE on identical selected origins. Squared bias plus variance equals MSE. Empty samples stay undefined. This descriptive identity is not an estimate of training-procedure bias/variance or an authorised model adjustment. CSV includes full precision and source/view context.
+
+Forecast row browsing supports 25/50/100 rows and descending absolute selected-model error with date tie-breaks. Paging reaches the full selected sample, while charts, metrics and existing selection exports keep their original population/order. These display settings are page-local. Analysis-section focus also includes the origin inspector and bias table.
