@@ -459,3 +459,14 @@ class BrowserDashboardTests(unittest.TestCase):
             page.locator("#analysis-focus").select_option("origins")
             self.assertTrue(page.locator("#origin-inspector").is_visible());self.assertFalse(page.locator("#bias-decomposition").is_visible())
             browser.close()
+
+    def test_tolerance_partition_and_invalid_values(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri());page.locator("#error-tolerance").fill("2")
+            self.assertEqual(page.locator("#tolerance-models tr").count(),5)
+            for row in page.locator("#tolerance-models tr").all():
+                values=row.locator("td").all_text_contents();self.assertEqual(sum(int(values[i]) for i in [1,3,4]),747)
+            page.locator("#error-tolerance").fill("-1");self.assertTrue(page.locator("#export-tolerance").is_disabled())
+            self.assertEqual(page.locator("#tolerance-models tr").count(),0)
+            browser.close()
