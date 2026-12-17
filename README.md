@@ -112,3 +112,5 @@ Forecast row browsing supports 25/50/100 rows and descending absolute selected-m
 Error-tolerance comparison partitions each model’s selected errors into within an inclusive non-negative point threshold, under beyond it and over beyond it. CSV retains full precision and source/filter context. This is retrospective coverage of point errors, not a confidence level or forecast interval. The tolerance is page-local.
 
 Prediction disagreement ranks selected origins by the range across all five saved predictions. It shows 20 rows and exports the complete ranking, with exact source and filter metadata. Selecting a date opens the independent inspector without narrowing the sample. Prediction spread is not a calibrated uncertainty estimate or an ensemble performance claim.
+
+The main forecast chart can overlay the selected comparison model on the same axis as realised and selected-model volatility. Identical models produce one model line, and the axis includes all visible values. The display switch is page-local and changes no scores or stored predictions.

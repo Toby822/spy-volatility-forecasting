@@ -481,3 +481,14 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(page.locator("#inspected-models tr").count(),5)
             self.assertEqual(page.locator("#count").inner_text(),"747")
             browser.close()
+
+    def test_forecast_comparison_overlay_preserves_metrics(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page()
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            rmse=page.locator("#rmse").inner_text();page.locator("#series-comparison").select_option("show")
+            self.assertEqual(page.locator("#series polyline").count(),3)
+            self.assertEqual(page.locator("#rmse").inner_text(),rmse)
+            page.locator("#benchmark").select_option(page.locator("#model").input_value())
+            self.assertEqual(page.locator("#series polyline").count(),2)
+            browser.close()
