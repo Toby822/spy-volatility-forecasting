@@ -222,3 +222,6 @@ get('rolling-window').value='63';get('rolling-window').handlers.change();get('fr
 console.log('Selectable rolling windows align endpoints and reject insufficient selected samples.');
 
 get('export').click();assert(downloaded.parts.join('').includes('Source SHA-256'));assert(downloaded.parts.join('').includes(vm.runInContext('data.source.sha256',context)));get('export-metrics').click();assert(downloaded.parts.join('').includes(vm.runInContext('data.source.sha256',context)));console.log('Selection and metric CSV retain the source fingerprint.');
+
+const biasResult=vm.runInContext('biasComponents',context)([{actual:1,m:2},{actual:1,m:4}],'m');assert.equal(biasResult.bias,2);assert.equal(biasResult.squaredBias,4);assert.equal(biasResult.variance,1);assert.equal(biasResult.mse,5);assert.equal(vm.runInContext('biasComponents',context)([],'m').mse,null);
+for(const modelName of vm.runInContext('data.models',context)){const v=vm.runInContext('biasComponents',context)(vm.runInContext('selectedRows',context),modelName);assert(Math.abs(v.squaredBias+v.variance-v.mse)<1e-9);}get('export-bias').click();assert(downloaded.parts.join('').includes('Population error variance'));console.log('Bias decomposition conserves MSE and distinguishes empty samples.');

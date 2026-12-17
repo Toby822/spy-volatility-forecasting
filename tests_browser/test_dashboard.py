@@ -431,3 +431,17 @@ class BrowserDashboardTests(unittest.TestCase):
             page.locator("#rolling-window").select_option("63");page.locator("#from").fill("2025-12-01")
             self.assertTrue(page.locator("#export-rolling").is_disabled())
             browser.close()
+
+    def test_bias_decomposition_csv_conserves_mse(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri());page.locator("#sample").select_option("3")
+            with page.expect_download() as pending:page.locator("#export-bias").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"bias.csv";pending.value.save_as(path)
+                with path.open(encoding="utf-8-sig",newline="") as stream:rows=list(csv.DictReader(stream))
+            self.assertEqual(len(rows),5)
+            for row in rows:
+                self.assertAlmostEqual(float(row["Squared bias"])+float(row["Population error variance"]),float(row["MSE"]),places=8)
+                self.assertEqual(row["Sampling offset"],"3")
+            browser.close()

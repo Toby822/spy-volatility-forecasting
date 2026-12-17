@@ -104,3 +104,5 @@ Inspect one selected origin compares all five saved model predictions and signed
 Rolling error windows can use 5, 21 (default) or 63 selected origins. Both models retain identical window endpoints; CSV records the actual window length. The window is a page-local chart setting, independent of saved view filters. Five selected origins can span more than five sessions under sampling/date gaps.
 
 Selected-row and model-metric CSVs include the exact forecast-source SHA-256. Row exports additionally retain comparison model, sampling offset and requested date filters, so separately shared CSVs remain traceable without their original page. Existing numeric columns retain full precision and order.
+
+Error decomposition shows each model’s mean signed error, squared bias, population error variance and MSE on identical selected origins. Squared bias plus variance equals MSE. Empty samples stay undefined. This descriptive identity is not an estimate of training-procedure bias/variance or an authorised model adjustment. CSV includes full precision and source/view context.
