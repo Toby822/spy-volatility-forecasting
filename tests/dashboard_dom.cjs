@@ -214,3 +214,9 @@ assert.equal(get('inspected-models').children.length,5);assert.equal(get('inspec
 get('inspect-next').click();assert.equal(get('inspect-date').value,vm.runInContext('selectedRows[1].Date',context));get('export-origin').click();assert(downloaded.parts.join('').includes('Source SHA-256'));
 get('inspect-date').value='2000-01-01';get('inspect-date').handlers.input();assert.equal(get('inspected-models').children.length,0);assert.equal(get('export-origin').disabled,true);
 console.log('Origin inspection follows the active sample and exports source context.');
+
+get('reset').click();get('rolling-window').value='5';get('rolling-window').handlers.change();get('export-rolling').click();assert(downloaded.parts.join('').includes('"5"'));assert.equal(vm.runInContext('pairedRolling(selectedRows,data.models[0],data.models[1],5).length',context),743);
+const small=[{Date:'a',actual:1,m:3},{Date:'b',actual:3,m:7},{Date:'c',actual:5,m:11}];
+assert.equal(vm.runInContext('rollingRmse',context)(small,'m',2)[0].rmse,Math.sqrt(10));
+get('rolling-window').value='63';get('rolling-window').handlers.change();get('from').value='2025-12-01';get('from').handlers.input();assert.equal(get('export-rolling').disabled,true);get('reset').click();get('rolling-window').value='21';get('rolling-window').handlers.change();
+console.log('Selectable rolling windows align endpoints and reject insufficient selected samples.');

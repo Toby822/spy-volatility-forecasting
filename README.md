@@ -100,3 +100,5 @@ Choose analysis sections focuses the long page on forecast overview, model compa
 
 
 Inspect one selected origin compares all five saved model predictions and signed/absolute errors without changing filters. Exact unavailable dates show no rows. Previous/next follows the current selected sample. CSV retains full precision, source fingerprint and filter context. Inspection is page-local and retrospective.
+
+Rolling error windows can use 5, 21 (default) or 63 selected origins. Both models retain identical window endpoints; CSV records the actual window length. The window is a page-local chart setting, independent of saved view filters. Five selected origins can span more than five sessions under sampling/date gaps.

@@ -416,3 +416,18 @@ class BrowserDashboardTests(unittest.TestCase):
             self.assertEqual(page.locator("#inspected-models tr").count(),0)
             self.assertTrue(page.locator("#export-origin").is_disabled())
             browser.close()
+
+    def test_selected_rolling_window_exports_actual_length(self):
+        with sync_playwright() as pw:
+            browser=pw.chromium.launch(args=["--no-sandbox"]);page=browser.new_page(accept_downloads=True)
+            page.goto(Path("results/dashboard.html").resolve().as_uri())
+            page.locator("#rolling-window").select_option("5")
+            with page.expect_download() as pending:page.locator("#export-rolling").click()
+            with tempfile.TemporaryDirectory() as folder:
+                path=Path(folder)/"rolling.csv";pending.value.save_as(path)
+                with path.open(encoding="utf-8-sig",newline="") as stream:rows=list(csv.DictReader(stream))
+            self.assertEqual(len(rows),743)
+            self.assertTrue(all(row["Window origins"]=="5" for row in rows))
+            page.locator("#rolling-window").select_option("63");page.locator("#from").fill("2025-12-01")
+            self.assertTrue(page.locator("#export-rolling").is_disabled())
+            browser.close()
