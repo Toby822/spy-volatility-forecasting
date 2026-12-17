@@ -94,7 +94,7 @@ let currentWorst = [];
 function csvField(value) { return '"' + String(value).replace(/"/g,'""') + '"'; }
 id("export").addEventListener("click", () => {
   const model=id("model").value;
-  const rows=[["Date","actual",...data.models,"Selected model","Selected error"],...selectedRows.map(row=>[row.Date,row.actual,...data.models.map(name=>row[name]),model,row[model]-row.actual])];
+  const rows=[["Date","actual",...data.models,"Selected model","Selected error","Comparison model","Sampling offset","From filter","To filter","Source SHA-256"],...selectedRows.map(row=>[row.Date,row.actual,...data.models.map(name=>row[name]),model,row[model]-row.actual,id("benchmark").value,id("sample").value||"all",id("from").value,id("to").value,data.source.sha256])];
   downloadCsv(rows,"spy-holdout-selection.csv");
 });
 function downloadCsv(rows,filename) {
@@ -105,9 +105,9 @@ function downloadCsv(rows,filename) {
 }
 id("export-metrics").addEventListener("click",()=>{
   if(!selectedRows.length)return;
-  const rows=[["From origin","To origin","Sampling offset","Selected origins","Model","RMSE","MAE"],...data.models.map(model=>{
+  const rows=[["From origin","To origin","Sampling offset","Selected origins","Model","RMSE","MAE","Source SHA-256"],...data.models.map(model=>{
     const result=scores(selectedRows,model);
-    return [selectedRows[0].Date,selectedRows[selectedRows.length-1].Date,id("sample").value||"all",selectedRows.length,model,result.rmse,result.mae];
+    return [selectedRows[0].Date,selectedRows[selectedRows.length-1].Date,id("sample").value||"all",selectedRows.length,model,result.rmse,result.mae,data.source.sha256];
   })];
   downloadCsv(rows,"spy-model-metrics.csv");
 });

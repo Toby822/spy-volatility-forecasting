@@ -220,3 +220,5 @@ const small=[{Date:'a',actual:1,m:3},{Date:'b',actual:3,m:7},{Date:'c',actual:5,
 assert.equal(vm.runInContext('rollingRmse',context)(small,'m',2)[0].rmse,Math.sqrt(10));
 get('rolling-window').value='63';get('rolling-window').handlers.change();get('from').value='2025-12-01';get('from').handlers.input();assert.equal(get('export-rolling').disabled,true);get('reset').click();get('rolling-window').value='21';get('rolling-window').handlers.change();
 console.log('Selectable rolling windows align endpoints and reject insufficient selected samples.');
+
+get('export').click();assert(downloaded.parts.join('').includes('Source SHA-256'));assert(downloaded.parts.join('').includes(vm.runInContext('data.source.sha256',context)));get('export-metrics').click();assert(downloaded.parts.join('').includes(vm.runInContext('data.source.sha256',context)));console.log('Selection and metric CSV retain the source fingerprint.');
